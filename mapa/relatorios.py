@@ -1,0 +1,496 @@
+"""
+Mapa do RS com as regionais (clusters), clonado do Religa (Chamados_CEEE_RGE/projeto/relatorios.py).
+Só as partes do mapa: ligação com o IBGE, coordenadas dos sites, _mapa_svg, busca, zoom, legenda, CSS e JS.
+Sem os dados da empresa (regionais_cidades.json e sites_coordenadas.json) o mapa sai só com as cidades.
+"""
+
+import html
+import json
+import math
+import re
+import unicodedata
+from collections import defaultdict
+from pathlib import Path
+
+import regionais
+
+PASTA = Path(__file__).resolve().parent
+IBGE = PASTA / "relatorios_ibge"
+COORDENADAS = PASTA / "sites_coordenadas.json"
+
+def _chave(texto):
+    """Nome sem acento, maiúsculo e sem pontuação: 'Três Passos' e 'TRES PASSOS' ficam iguais."""
+    texto = unicodedata.normalize("NFKD", str(texto or "")).encode("ascii", "ignore").decode()
+    return " ".join("".join(c if c.isalnum() else " " for c in texto.upper()).split())
+
+
+def regioes_ibge():
+    """{cidade sem acento: {"cidade", "codigo", "micro", "meso"}}"""
+    dados = json.loads((IBGE / "municipios_rs.json").read_text())
+    return {_chave(m["nome"]): {"cidade": m["nome"], "codigo": str(m["id"]),
+                                "micro": m["microrregiao"]["nome"],
+                                "meso": m["microrregiao"]["mesorregiao"]["nome"]} for m in dados}
+
+
+def _dentro(lon, lat, anel):
+    dentro, j = False, len(anel) - 1
+    for i in range(len(anel)):
+        xi, yi = anel[i][:2]
+        xj, yj = anel[j][:2]
+        if (yi > lat) != (yj > lat) and lon < (xj - xi) * (lat - yi) / (yj - yi) + xi:
+            dentro = not dentro
+        j = i
+    return dentro
+
+
+def cidade_do_ponto(lat, lon):
+    """A cidade do IBGE onde cai o ponto, ou None se cair fora do RS."""
+    geo = json.loads((IBGE / "mapa_rs.json").read_text())
+    por_codigo = {v["codigo"]: v["cidade"] for v in regioes_ibge().values()}
+    for f in geo["features"]:
+        if any(_dentro(lon, lat, anel) for anel in _aneis(f["geometry"])):
+            return por_codigo.get(f["properties"]["codarea"])
+    return None
+
+
+def importar_kml(caminho):
+    """Lê o KML do Google My Maps e grava sites_coordenadas.json: {site: {lat, lon, cidade_ibge}}.
+    Vale o código do site no nome do ponto (pasta MÓVEL) ou na coluna NOME CLARO (pasta EBT);
+    os pontos sem código de site (setores, oficinas) ficam de fora. Devolve quantos sites gravou."""
+    import xml.etree.ElementTree as ET
+    k = "{http://www.opengis.net/kml/2.2}"
+    codigo = re.compile(r"^RS[A-Z0-9]{4,6}$")
+    sites = {}
+    for pasta in ET.parse(caminho).getroot().iter(k + "Folder"):
+        movel = "MÓVEL" in (pasta.findtext(k + "name") or "").upper()
+        for ponto in pasta.findall(k + "Placemark"):
+            coord = ponto.findtext(f".//{k}Point/{k}coordinates")
+            if not coord:
+                continue
+            lon, lat = (float(v) for v in coord.strip().split(",")[:2])
+            dados = {d.get("name"): (d.findtext(k + "value") or "") for d in ponto.iter(k + "Data")}
+            for nome in ((ponto.findtext(k + "name") or ""), dados.get("NOME CLARO", "")):
+                nome = nome.strip().upper()
+                if re.match(r"^RSRS[A-Z0-9]{4,6}$", nome):      # erro de digitação visto no mapa: RSRSSLL02
+                    nome = nome[2:]
+                if codigo.match(nome) and (movel or nome not in sites):
+                    sites[nome] = {"lat": lat, "lon": lon}
+    for dados in sites.values():
+        dados["cidade_ibge"] = cidade_do_ponto(dados["lat"], dados["lon"])
+    COORDENADAS.write_text(json.dumps(sites, ensure_ascii=False, indent=1))
+    COORDENADAS.chmod(0o600)
+    return len(sites)
+
+
+def coordenadas():
+    try:
+        return json.loads(COORDENADAS.read_text())
+    except Exception:
+        return {}
+
+
+def movel(site):
+    """Site móvel (COW no nome, pedido de 24/11/2026): o endereço do mapa do Google não vale, vale a cidade da planilha."""
+    return "COW" in str(site or "").upper()
+
+
+_centros = {}
+
+
+def centro_cidade(codigo):
+    """(lat, lon) do meio da cidade do IBGE (o mesmo ponto do nome da cidade no mapa), ou None."""
+    if not _centros:
+        for f in json.loads((IBGE / "mapa_rs.json").read_text())["features"]:
+            maior = max(_aneis(f["geometry"]), key=len)
+            _centros[f["properties"]["codarea"]] = (sum(p[1] for p in maior) / len(maior), sum(p[0] for p in maior) / len(maior))
+    return _centros.get(codigo)
+
+
+def ponto_do_site(site, codigo=None):
+    """{lat, lon} do pino do site: o do mapa do Google; para o site móvel, o meio da cidade (codigo IBGE) ou None."""
+    if movel(site):
+        centro = centro_cidade(codigo) if codigo else None
+        return {"lat": centro[0], "lon": centro[1]} if centro else None
+    return coordenadas().get(str(site or "").upper())
+
+
+
+GRANDE_POA = (-51.40, -30.22, -50.92, -29.62)
+
+
+def _mapa_svg(contagem_cidade, ibge_por_codigo, largura=640, chamados=(), com_queda=None, recorte=None, amarelos=None,
+              especiais=None, cidade_movel=None):
+    """Mapa do RS por cidade, em SVG. contagem_cidade: {codigo IBGE: quantidade}.
+    Cada site dos chamados que tem coordenada ganha um pin vermelho (maior quando caiu em mais de um dia).
+    Com com_queda (os sites com registro no período), os demais sites de sites_coordenadas.json saem verdes.
+    O tamanho dos pins e dos nomes das cidades fica em data-px (pixels na tela): o script da página mantém
+    esse tamanho no zoom. recorte: (lon_min, lat_min, lon_max, lat_max) mostra só aquela região.
+    amarelos: {site: dica} dos sites em manutenção (pin amarelo, menos os que já estão vermelhos).
+    especiais: {site: (classe da cor, dica)} - pins com a cor de cada etapa (usado pelo Monitoramento).
+    cidade_movel: {site: codigo IBGE} - onde fica o pino do site móvel (COW), que não usa o endereço do Google,
+    e do site sem pino no mapa (Monitoramento, 25/11/2026): os dois vão para o meio da cidade.
+    Todo pin leva data-site, para a página saber em qual site clicaram, e data-reg (a regional), para o filtro."""
+    geo = json.loads((IBGE / "mapa_rs.json").read_text())
+    pontos = [p for f in geo["features"] for anel in _aneis(f["geometry"]) for p in anel]
+    lon0, lon1 = min(p[0] for p in pontos), max(p[0] for p in pontos)
+    lat0, lat1 = min(p[1] for p in pontos), max(p[1] for p in pontos)
+    fx = math.cos(math.radians((lat0 + lat1) / 2))
+    escala = largura / ((lon1 - lon0) * fx)
+    altura = (lat1 - lat0) * escala
+
+    def xy(lon, lat):
+        return (lon - lon0) * fx * escala, (lat1 - lat) * escala
+
+    maximo = max(contagem_cidade.values(), default=1)
+    faixas = ["--seq-1", "--seq-2", "--seq-3", "--seq-4"]
+    reg = regionais.dados()
+    cidades, nomes, verdes, vermelhos, manut = [], [], [], [], []
+    for f in geo["features"]:
+        cod = f["properties"]["codarea"]
+        aneis = _aneis(f["geometry"])
+        d = " ".join("M" + " L".join("%.1f,%.1f" % xy(x, y) for x, y in anel) + "Z" for anel in aneis)
+        n = contagem_cidade.get(cod, 0)
+        cor = f"var({faixas[min(3, int(3 * (n - 1) / max(1, maximo - 1) + 0.5))]})" if n else "var(--vazio)"
+        info = ibge_por_codigo.get(cod, {})
+        sigla = reg["cidades"].get(cod) if reg else None
+        dica = (f"{info.get('cidade', '')} · {info.get('micro', '')}"
+                + (f" · Regional {regionais.nome(sigla)} ({sigla})" if sigla else "")
+                + f" · {n} {'chamado' if n == 1 else 'chamados'}")
+        classe = f' class="reg-{sigla}"' if sigla else ""
+        cidades.append(f'<path d="{d}" fill="{cor}"{classe} data-dica="{html.escape(dica)}"/>')
+        maior = max(aneis, key=len)
+        cx, cy = xy(sum(p[0] for p in maior) / len(maior), sum(p[1] for p in maior) / len(maior))
+        nomes.append(f'<text x="{cx:.1f}" y="{cy:.1f}" data-px="10">{html.escape(info.get("cidade", ""))}</text>')
+
+    por_site = defaultdict(list)
+    for r in chamados:
+        if r.get("lat") is not None:
+            por_site[r["site"]].append(r)
+    if com_queda is not None:
+        for site, ponto in sorted(coordenadas().items()):
+            if site in com_queda or movel(site):
+                continue
+            x, y = xy(ponto["lon"], ponto["lat"])
+            dica = f'{site} · {ponto.get("cidade_ibge") or "fora do RS"} · sem registro de queda no período'
+            verdes.append(f'<circle class="pin verde" cx="{x:.1f}" cy="{y:.1f}" r="2.3" data-px="4" data-site="{html.escape(site)}" '
+                          f'data-reg="{regionais.do_site(site)}" '
+                          f'data-dica="{html.escape(dica)}"/>')
+    pontos = coordenadas()
+    for site, dica in sorted((amarelos or {}).items()):
+        if site in {s.upper() for s in por_site} or site not in pontos:
+            continue
+        x, y = xy(pontos[site]["lon"], pontos[site]["lat"])
+        manut.append(f'<circle class="pin amarelo" cx="{x:.1f}" cy="{y:.1f}" r="5.3" data-px="9" data-site="{html.escape(site)}" data-reg="{regionais.do_site(site)}" '
+                     f'data-dica="{html.escape(dica)}"/>')
+    for site, (classe, dica) in sorted((especiais or {}).items()):
+        codigo = (cidade_movel or {}).get(site)
+        ponto = ponto_do_site(site, codigo)
+        if not ponto and codigo:            # site sem pino no mapa: o meio da cidade
+            centro = centro_cidade(codigo)
+            ponto = {"lat": centro[0], "lon": centro[1]} if centro else None
+        if not ponto:
+            continue
+        x, y = xy(ponto["lon"], ponto["lat"])
+        manut.append(f'<circle class="pin {classe}" cx="{x:.1f}" cy="{y:.1f}" r="6.5" data-px="11" data-site="{html.escape(site)}" '
+                     f'data-reg="{(regionais.do_chamado({"site": site, "codigo": codigo}) or "") if codigo else regionais.do_site(site)}" '
+                     f'data-dica="{html.escape(dica)}"/>')
+    for site, lista in sorted(por_site.items(), key=lambda s: len(s[1])):
+        r = lista[-1]
+        x, y = xy(r["lon"], r["lat"])
+        datas = ", ".join(f'{c["data"]:%d/%m/%Y}' for c in lista[:6]) + (" …" if len(lista) > 6 else "")
+        dica = f'{site} · {r["cidade"]} · {len(lista)} {"chamado" if len(lista) == 1 else "chamados"} ({datas}) · {r["resultado"]}'
+        px = min(16, 8 + 1.6 * (len(lista) - 1))
+        vermelhos.append(f'<circle class="pin" cx="{x:.1f}" cy="{y:.1f}" r="{px / 1.7:.1f}" data-px="{px:.1f}" data-site="{html.escape(site)}" '
+                         f'data-reg="{regionais.do_chamado(r) or ""}" '
+                         f'data-dica="{html.escape(dica)}"/>')
+
+    caixa = f"0 0 {largura} {altura:.0f}"
+    if recorte:
+        (xa, ya), (xb, yb) = xy(recorte[0], recorte[3]), xy(recorte[2], recorte[1])
+        caixa = f"{xa:.1f} {ya:.1f} {xb - xa:.1f} {yb - ya:.1f}"
+    return (f'<svg class="mapa" viewBox="{caixa}" data-inteiro="0 0 {largura} {altura:.0f}" role="img" '
+            f'aria-label="Mapa do RS com a quantidade de chamados por cidade">'
+            f'<g class="cidades">{"".join(cidades)}</g>{regionais.divisas(xy)}<g class="verdes">{"".join(verdes)}</g>'
+            f'<g class="amarelos">{"".join(manut)}</g><g class="vermelhos">{"".join(vermelhos)}</g><g class="nomes">{"".join(nomes)}</g>{regionais.siglas(xy)}</svg>')
+
+
+def busca_site(id_):
+    """Campo "Pesquisar site" acima do mapa (pedido de 24/11/2026): leva o mapa até o pino e o destaca.
+    A lista de sugestões é montada pelo script com os pinos que o mapa tem."""
+    return (f'<form class="busca-site" role="search"><label for="{id_}">Pesquisar site</label>'
+            f'<span class="busca-linha"><input type="search" id="{id_}" list="{id_}-lista" placeholder="Ex.: RSPNO13 ou PNO13" '
+            f'autocomplete="off" spellcheck="false"><button type="submit" class="botao">Pesquisar</button></span>'
+            f'<datalist id="{id_}-lista"></datalist><span class="busca-aviso" aria-live="polite"></span></form>')
+
+
+ZOOM_BOTOES = ('<div class="zoom"><button type="button" data-zoom="mais" title="Aproximar">+</button>'
+               '<button type="button" data-zoom="menos" title="Afastar">−</button>'
+               '<button type="button" data-zoom="inteiro" title="Ver o RS inteiro">RS</button>'
+               '<button type="button" class="info grande" aria-label="Como usar o mapa" data-dica="Rodinha do mouse (ou dois dedos '
+               'no celular) aproxima e afasta. Arraste para andar e dê clique duplo para ampliar um ponto. De perto, aparecem os '
+               'nomes das cidades.">?</button></div>')
+
+
+def _mil(n):
+    return f"{n:,}".replace(",", ".")
+
+
+def legenda_mapa(pins, verdes, escala):
+    """Legenda curta do mapa: pins [(classe, rótulo, quantidade, dica)], verdes (rótulo, quantidade, dica) com a
+    caixinha que esconde os verdes, e a escala de cor das cidades. As explicações ficam no botão "i"."""
+    def info(dica):
+        return f'<button type="button" class="info" aria-label="Mais informações" data-dica="{html.escape(dica)}">i</button>' if dica else ""
+    chips = "".join(f'<span class="chip"><i class="pin-leg {c}"></i>{rotulo} <b>{_mil(n)}</b>{info(dica)}</span>'
+                    for c, rotulo, n, dica in pins)
+    rotulo, n, dica = verdes
+    chips += (f'<span class="chip"><label class="ver-verdes"><input type="checkbox" checked aria-label="Mostrar {rotulo.lower()}">'
+              f'<i class="pin-leg verde"></i>{rotulo} <b>{_mil(n)}</b></label>{info(dica)}</span>')
+    faixa = "".join(f'<i style="background:var({v})"></i>' for v in ("--vazio", "--seq-1", "--seq-2", "--seq-3", "--seq-4"))
+    return (f'<div class="legenda-mapa">{chips}{regionais.legenda()}<span class="escala" data-dica="Quanto mais escuro, mais registros na cidade.">'
+            f'{escala}<span class="faixa">{faixa}</span></span></div>')
+
+
+def _com_local(chamados):
+    sites = {r["site"]: r for r in chamados}
+    com = sum(1 for r in sites.values() if r.get("lat") is not None)
+    return f"{com} de {len(sites)} com localização"
+
+
+def _aneis(geom):
+    if geom["type"] == "Polygon":
+        return geom["coordinates"]
+    return [anel for poligono in geom["coordinates"] for anel in poligono]
+
+
+
+ZOOM_JS = """
+document.addEventListener("click", e => {
+  const caixa = document.getElementById("dica"), botao = e.target.closest(".info");
+  if (!caixa) return;
+  if (!botao) { if (caixa.dataset.fixa) { caixa.hidden = true; delete caixa.dataset.fixa; } return; }
+  e.preventDefault();
+  const r = botao.getBoundingClientRect();
+  caixa.textContent = botao.dataset.dica; caixa.hidden = false; caixa.dataset.fixa = "1";
+  caixa.style.left = Math.max(8, Math.min(r.left, innerWidth - caixa.offsetWidth - 8)) + "px";
+  caixa.style.top = (r.bottom + 8) + "px";
+});
+document.querySelectorAll("svg.mapa").forEach(svg => {
+  const inteiro = svg.dataset.inteiro.split(" ").map(Number);
+  let vb = svg.getAttribute("viewBox").split(" ").map(Number);
+  const caixa = svg.closest(".cartao");
+  const marcados = svg.querySelectorAll("[data-px]");
+  function tamanhos() {
+    const px = svg.getScreenCTM() ? svg.getScreenCTM().a : 1;
+    marcados.forEach(el => {
+      const v = el.dataset.px / px;
+      if (el.tagName === "text") { el.setAttribute("font-size", v.toFixed(2)); el.setAttribute("stroke-width", (3 / px).toFixed(2)); }
+      else el.setAttribute("r", v.toFixed(2));
+    });
+    svg.classList.toggle("perto", inteiro[2] / vb[2] >= 3.5);
+  }
+  function aplicar(novo) {
+    const k = inteiro[2] / novo[2];
+    if (k < 1) novo = inteiro.slice();
+    if (k > 60) return;
+    vb = novo; svg.setAttribute("viewBox", vb.map(n => n.toFixed(2)).join(" "));
+    requestAnimationFrame(tamanhos);
+  }
+  function ponto(cx, cy) {
+    const p = svg.createSVGPoint(); p.x = cx; p.y = cy;
+    return p.matrixTransform(svg.getScreenCTM().inverse());
+  }
+  function zoom(f, cx, cy) {
+    const p = cx === undefined ? {x: vb[0] + vb[2] / 2, y: vb[1] + vb[3] / 2} : ponto(cx, cy);
+    aplicar([p.x - (p.x - vb[0]) * f, p.y - (p.y - vb[1]) * f, vb[2] * f, vb[3] * f]);
+  }
+  svg.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.25 : 0.8, e.clientX, e.clientY); }, {passive: false});
+  svg.addEventListener("dblclick", e => { e.preventDefault(); zoom(0.5, e.clientX, e.clientY); });
+  const dedos = new Map(); let antes = null;
+  svg.addEventListener("pointerdown", e => { svg.setPointerCapture(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); antes = null; });
+  svg.addEventListener("pointermove", e => {
+    if (!dedos.has(e.pointerId)) return;
+    const velho = dedos.get(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]);
+    if (dedos.size === 1) {
+      const px = svg.getScreenCTM().a, dx = (e.clientX - velho[0]) / px, dy = (e.clientY - velho[1]) / px;
+      if (dx || dy) { document.body.classList.add("arrastando"); aplicar([vb[0] - dx, vb[1] - dy, vb[2], vb[3]]); }
+    } else if (dedos.size === 2) {
+      const [a, b] = [...dedos.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (antes) zoom(antes / dist, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      antes = dist;
+    }
+  });
+  const soltar = e => { dedos.delete(e.pointerId); antes = null; if (!dedos.size) document.body.classList.remove("arrastando"); };
+  svg.addEventListener("pointerup", soltar); svg.addEventListener("pointercancel", soltar);
+  caixa.querySelectorAll("[data-zoom]").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.zoom === "inteiro") aplicar(inteiro.slice()); else zoom(b.dataset.zoom === "mais" ? 0.6 : 1.6);
+  }));
+  const verdes = caixa.querySelector(".ver-verdes input");
+  if (verdes) verdes.addEventListener("change", () => svg.classList.toggle("sem-verdes", !verdes.checked));
+  addEventListener("resize", () => requestAnimationFrame(tamanhos));
+  tamanhos();
+  // Pesquisar site: leva o mapa até o pino, mostra o pino mesmo que um filtro o esconda e destaca por alguns segundos
+  const busca = caixa.querySelector(".busca-site");
+  if (busca) {
+    const campo = busca.querySelector("input"), aviso = busca.querySelector(".busca-aviso");
+    const pinos = () => [...svg.querySelectorAll("[data-site]")];
+    const nomes = [...new Set(pinos().map(p => p.dataset.site.toUpperCase()))].sort();
+    busca.querySelector("datalist").innerHTML = nomes.map(n => `<option value="${n}">`).join("");
+    let apagar = null;
+    // nada parecido: sugere os 5 nomes mais próximos (menos letras trocadas)
+    const distancia = (a, b) => {
+      let linha = [...Array(b.length + 1).keys()];
+      for (let i = 1; i <= a.length; i++) {
+        const nova = [i];
+        for (let j = 1; j <= b.length; j++) nova[j] = Math.min(linha[j] + 1, nova[j - 1] + 1, linha[j - 1] + (a[i - 1] !== b[j - 1]));
+        linha = nova;
+      }
+      return linha[b.length];
+    };
+    const sugestoes = termo => {
+      const alvo = termo.startsWith("RS") ? termo : "RS" + termo;
+      const perto = nomes.map(n => [distancia(alvo, n), n]).filter(([d]) => d <= 3).sort((a, b) => a[0] - b[0]).slice(0, 5);
+      return perto.length ? " Parecidos: " + perto.map(([, n]) => n).join(", ") + "." : "";
+    };
+    // escolher um site na lista de sugestões já leva até ele, sem precisar clicar em Pesquisar
+    campo.addEventListener("input", e => {
+      if (e.inputType !== "insertText" && e.inputType !== "deleteContentBackward" && nomes.includes(campo.value.trim().toUpperCase())) busca.requestSubmit();
+    });
+    busca.addEventListener("submit", e => {
+      e.preventDefault();
+      let termo = campo.value.replace(/\\s+/g, "").toUpperCase();   // "rs pno13" vira RSPNO13
+      aviso.textContent = "";
+      if (!termo) { campo.focus(); return; }
+      if (!nomes.includes(termo)) {
+        const parecidos = nomes.filter(n => n.includes(termo));
+        if (parecidos.length !== 1) {
+          aviso.textContent = parecidos.length ? `${parecidos.length} sites têm "${termo}" no nome. Escolha um na lista.`
+                                               : `O site ${termo} não está no mapa.` + sugestoes(termo);
+          busca.scrollIntoView({behavior: "smooth", block: "center"});
+          return;
+        }
+        termo = campo.value = parecidos[0];
+      }
+      const pino = pinos().filter(p => p.dataset.site.toUpperCase() === termo).pop();
+      const reg = pino.dataset.reg && caixa.querySelector(`.filtro-reg input[value="${pino.dataset.reg}"]`);
+      if (reg && !reg.checked) { reg.checked = true; reg.dispatchEvent(new Event("change")); }
+      const verdes = caixa.querySelector(".ver-verdes input");
+      if (pino.classList.contains("verde") && verdes && !verdes.checked) { verdes.checked = true; verdes.dispatchEvent(new Event("change")); }
+      const x = +pino.getAttribute("cx"), y = +pino.getAttribute("cy"), w = inteiro[2] / 10, h = w * inteiro[3] / inteiro[2];
+      aplicar([x - w / 2, y - h / 2, w, h]);
+      svg.querySelectorAll(".achado").forEach(p => p.classList.remove("achado"));
+      pino.parentNode.appendChild(pino);
+      pino.classList.add("achado");
+      aviso.textContent = (pino.dataset.dica || termo).split("\\n")[0];
+      busca.scrollIntoView({behavior: "smooth", block: "start"});
+      clearTimeout(apagar); apagar = setTimeout(() => pino.classList.remove("achado"), 8000);
+    });
+  }
+});
+// o nome do site nas listas (data-ir-mapa) leva até o pino, pela pesquisa do primeiro mapa da página
+document.addEventListener("click", e => {
+  const link = e.target.closest("[data-ir-mapa]"), busca = document.querySelector(".busca-site");
+  if (!link || !busca) return;
+  e.preventDefault();
+  busca.querySelector("input").value = link.dataset.irMapa;
+  busca.requestSubmit();
+});
+""" + regionais.JS
+
+
+
+CSS = """
+:root{--fundo:#f3f3f1;--surface-1:#fcfcfb;--text-primary:#0b0b0b;--text-secondary:#52514e;--linha:#e4e3df;
+--ceee:#2a78d6;--rge:#eb6834;--seq-1:#b7d3f6;--seq-2:#6da7ec;--seq-3:#2a78d6;--seq-4:#184f95;--vazio:#ebeae6;--trilho:#efeeea;--contorno:#fcfcfb;--pin:#d6312b;--verde:#3f9a4d;--amarelo:#e0a100}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fundo:#111110;--surface-1:#1a1a19;--text-primary:#f0efec;--text-secondary:#c3c2b7;--linha:#33322f;
+--ceee:#3987e5;--rge:#d95926;--seq-1:#1c5cab;--seq-2:#2a78d6;--seq-3:#5598e7;--seq-4:#9ec5f4;--vazio:#2a2a28;--trilho:#262624;--contorno:#1a1a19;--pin:#f05a50;--verde:#5cb36a;--amarelo:#f2bd2c}}
+:root[data-theme="dark"]{--fundo:#111110;--surface-1:#1a1a19;--text-primary:#f0efec;--text-secondary:#c3c2b7;--linha:#33322f;
+--ceee:#3987e5;--rge:#d95926;--seq-1:#1c5cab;--seq-2:#2a78d6;--seq-3:#5598e7;--seq-4:#9ec5f4;--vazio:#2a2a28;--trilho:#262624;--contorno:#1a1a19;--pin:#f05a50;--verde:#5cb36a;--amarelo:#f2bd2c}
+*{box-sizing:border-box}body{margin:0;background:var(--fundo);color:var(--text-primary);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.viz-root{max-width:1180px;margin:0 auto;padding:24px 16px 48px}
+h1{margin:0;font-size:26px}.voltar{display:inline-block;margin-bottom:10px;color:var(--text-secondary);font-size:14px;text-decoration:none}.voltar:hover{color:var(--text-primary)}.sub{margin:4px 0 20px;color:var(--text-secondary)}
+h2{margin:0 0 12px;font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
+.tile,.cartao{background:var(--surface-1);border:1px solid var(--linha);border-radius:12px;padding:16px}
+.tile{display:flex;flex-direction:column}.t-rot{color:var(--text-secondary);font-size:13px}
+.t-val{font-size:32px;font-weight:650;font-variant-numeric:tabular-nums}.t-sub{color:var(--text-secondary);font-size:12px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.largo,.mapa-cartao{grid-column:1/-1}.largo{margin-top:12px}.grade .largo{margin-top:0}
+.mapa{width:100%;max-height:560px;display:block}.mapa path{stroke:var(--contorno);stroke-width:.6}
+.mapa path:hover{stroke:var(--text-primary);stroke-width:1.5}
+.mapa path,.mapa circle{vector-effect:non-scaling-stroke}
+.mapa-caixa{position:relative}.mapa-caixa .mapa{touch-action:none;cursor:grab;user-select:none}.arrastando .mapa{cursor:grabbing}
+.busca-site{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px}
+.busca-site label{font-size:14px;color:var(--text-secondary)}.busca-linha{display:flex;gap:6px;flex:1 1 260px;max-width:420px}
+.busca-site input{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--text-primary);text-transform:uppercase}
+.busca-site input::placeholder{text-transform:none}
+.busca-site .botao{font:inherit;font-size:14px;padding:6px 14px;border-radius:8px;border:1px solid var(--seq-3);background:var(--seq-3);color:#fff;font-weight:600;cursor:pointer}
+.busca-aviso{flex-basis:100%;font-size:13px;color:var(--text-secondary);min-height:1em}.busca-aviso:empty{display:none}
+.mapa .pin.achado{stroke:var(--text-primary);stroke-width:3;animation:achado .8s ease-in-out 6}
+@keyframes achado{50%{stroke-width:7;stroke-opacity:.35}}
+@media (prefers-reduced-motion:reduce){.mapa .pin.achado{animation:none}}
+.zoom{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px}
+.zoom button{font:inherit;font-size:15px;min-width:36px;height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--linha);background:var(--surface-1);color:var(--text-primary);cursor:pointer}
+.zoom button:hover{border-color:var(--text-secondary)}
+.mapa .nomes text{display:none;fill:var(--text-primary);paint-order:stroke;stroke:var(--surface-1);stroke-linejoin:round;text-anchor:middle;dominant-baseline:middle;pointer-events:none;font-weight:600}
+.mapa.perto .nomes text{display:inline}
+.mapa .pin.verde{fill:var(--verde);opacity:.85}.sem-verdes .verdes{display:none}
+.legenda .pin-leg.verde{background:var(--verde)}.ver-verdes{cursor:pointer;display:flex;align-items:center;gap:0}
+.so-pptx{display:none}.pptx .so-pptx{display:block}.pptx .busca-site,.pptx .zoom,.pptx .info,.pptx .ver-verdes input{display:none}
+.legenda-mapa{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--text-secondary)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border:1px solid var(--linha);border-radius:999px;background:var(--fundo)}
+.chip b{color:var(--text-primary);font-variant-numeric:tabular-nums}.chip .pin-leg{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--pin)}
+.chip .pin-leg.verde{background:var(--verde)}.chip .pin-leg.amarelo{background:var(--amarelo)}
+.chip label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.chip input{margin:0;accent-color:var(--verde)}
+.info{width:20px;height:20px;border-radius:50%;border:1px solid var(--linha);background:var(--surface-1);color:var(--text-secondary);font:600 12px/1 system-ui,sans-serif;cursor:help;padding:0;display:inline-grid;place-items:center}
+.info:hover,.info:focus-visible{color:var(--text-primary);border-color:var(--text-secondary)}
+.zoom .info.grande{width:36px;height:36px;border-radius:8px;font-size:15px}
+.escala{display:inline-flex;align-items:center;gap:8px;margin-left:auto}.faixa{display:inline-flex;gap:2px}
+.faixa i{width:18px;height:10px;border-radius:2px;display:block}
+.pptx .legenda-mapa{font-size:17px}.pptx .chip{border:0;background:none}
+.mapa .pin{fill:var(--pin);stroke:var(--contorno);stroke-width:1}.mapa .pin:hover{stroke:var(--text-primary);stroke-width:1.6}
+.legenda .pin-leg{background:var(--pin);border-radius:50%}
+.barra{display:grid;grid-template-columns:minmax(90px,38%) 1fr 52px;align-items:center;gap:8px;padding:3px 0}
+.rotulo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.trilho{height:14px;background:var(--trilho);border-radius:4px;overflow:hidden}
+.cheio{display:block;height:100%;background:var(--seq-3);border-radius:0 4px 4px 0}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-size:13px;color:var(--text-secondary)}
+.barra:hover .cheio{background:var(--seq-4)}
+.nota{color:var(--text-secondary);font-size:13px;margin:4px 0}
+.legenda{display:flex;gap:16px;font-size:12px;color:var(--text-secondary);margin:8px 0}
+.legenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+.legenda .ceee,.seg.ceee{background:var(--ceee)}.legenda .rge,.seg.rge{background:var(--rge)}
+.colunas{display:flex;gap:10px;align-items:flex-end;height:200px;overflow-x:auto;padding-top:8px}
+.col{display:flex;flex-direction:column;align-items:center;height:100%;min-width:44px}
+.pilha{flex:1;width:28px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
+.seg{display:block;width:100%;border-radius:4px 4px 0 0}.seg+.seg{border-radius:0}
+.dia{font-size:12px;color:var(--text-secondary);margin-top:4px}
+details summary{cursor:pointer;font-weight:600}
+.ranking td.pos{color:var(--text-secondary);width:3em}.ranking .n{text-align:right;white-space:nowrap}
+.pptx .ranking table{font-size:17px}
+.rolar{overflow-x:auto;margin-top:12px}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--linha);white-space:nowrap}th{color:var(--text-secondary);font-weight:600}
+.filtros{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:var(--surface-1);border:1px solid var(--linha);border-radius:12px;padding:12px 16px;margin-bottom:12px;font-size:14px}
+.filtros input[type=date]{font:inherit;padding:5px 8px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--text-primary);margin-left:4px}
+.filtros button{font:inherit;padding:7px 14px;border-radius:8px;border:1px solid var(--linha);background:var(--fundo);color:var(--text-primary);cursor:pointer}
+.filtros .principal{margin-left:auto;background:var(--seq-3);border-color:var(--seq-3);color:#fff;font-weight:600}
+.filtros select{font:inherit;padding:5px 8px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--text-primary);margin-left:4px}
+.aviso-erros{background:var(--surface-1);border:1px solid var(--linha);border-radius:12px;padding:14px 16px;margin-bottom:12px;font-size:14px}
+.ae-topo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.ae-icone{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;background:var(--rge);color:#fff;font-weight:700;font-size:14px;flex:none}
+.aviso-erros.ok .ae-icone{background:var(--verde)}
+.ae-topo strong{font-size:15px}.ae-sub{color:var(--text-secondary);font-size:13px}
+.ae-botao{margin-left:auto;padding:6px 12px;border:1px solid var(--linha);border-radius:8px;color:var(--text-primary);text-decoration:none;font-weight:600;font-size:13px;white-space:nowrap}
+.ae-botao:hover{border-color:var(--text-secondary)}
+.ae-motivos{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-left:34px}
+.ae-chip{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:999px;background:var(--fundo);border:1px solid var(--linha);color:var(--text-secondary);font-size:13px}
+.ae-chip b{min-width:26px;height:22px;padding:0 6px;border-radius:999px;display:inline-grid;place-items:center;background:var(--trilho);color:var(--text-primary);font-variant-numeric:tabular-nums}
+@media (max-width:600px){.ae-motivos{padding-left:0}.ae-botao{margin-left:0}}
+.pptx .aviso-erros{display:none}
+.filtros .limpar{color:var(--text-secondary);font-size:13px}
+.pptx .filtros,.pptx .voltar,.pptx details,.pptx #dica,.pptx header,.pptx .tiles,.pptx .cartao h2{display:none}
+.pptx .grade{display:block}.pptx .cartao{margin-bottom:12px;border:0;width:760px;font-size:17px}.pptx .viz-root{padding:0}
+.pptx .mapa-cartao{width:1000px}.pptx .rotulo,.pptx .num,.pptx .nota,.pptx .legenda,.pptx .dia{font-size:17px}
+.pptx .barra{padding:6px 0;grid-template-columns:minmax(120px,40%) 1fr 72px}.pptx .trilho{height:20px}
+.pptx .colunas{height:300px}.pptx .pilha{width:40px}.pptx .col{min-width:60px}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--text-primary);color:var(--surface-1);padding:6px 9px;border-radius:6px;font-size:12px;max-width:320px}
+""" + regionais.CSS
