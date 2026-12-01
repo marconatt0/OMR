@@ -13,6 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import regionais
+import sites_dados
 
 PASTA = Path(__file__).resolve().parent
 IBGE = PASTA / "relatorios_ibge"
@@ -144,6 +145,7 @@ def _mapa_svg(contagem_cidade, ibge_por_codigo, largura=640, chamados=(), com_qu
     maximo = max(contagem_cidade.values(), default=1)
     faixas = ["--seq-1", "--seq-2", "--seq-3", "--seq-4"]
     reg = regionais.dados()
+    sd = sites_dados.dados()
     cidades, nomes, verdes, vermelhos, manut = [], [], [], [], []
     for f in geo["features"]:
         cod = f["properties"]["codarea"]
@@ -172,9 +174,18 @@ def _mapa_svg(contagem_cidade, ibge_por_codigo, largura=640, chamados=(), com_qu
                 continue
             x, y = xy(ponto["lon"], ponto["lat"])
             dica = f'{site} · {ponto.get("cidade_ibge") or "fora do RS"} · sem registro de queda no período'
+            if site in sd:
+                dica += " · " + sites_dados.resumo(sd[site])
             verdes.append(f'<circle class="pin verde" cx="{x:.1f}" cy="{y:.1f}" r="2.3" data-px="4" data-site="{html.escape(site)}" '
                           f'data-reg="{regionais.do_site(site)}" '
                           f'data-dica="{html.escape(dica)}"/>')
+    for chave, d in sorted(sd.items()):        # site sem pino no Google (central, hub): meio da cidade, em azul
+        if chave.startswith("~") and d.get("lat") is not None and com_queda is not None:
+            x, y = xy(d["lon"], d["lat"])
+            sigla = reg["cidades"].get(d.get("ibge")) if reg else ""
+            dica = f'{d.get("nome_aprox", chave[1:])} · sem pino no Google (posição no centro da cidade) · {sites_dados.resumo(d)}'
+            verdes.append(f'<circle class="pin aprox" cx="{x:.1f}" cy="{y:.1f}" r="3.4" data-px="7" data-site="{html.escape(chave)}" '
+                          f'data-reg="{sigla or ""}" data-dica="{html.escape(dica)}"/>')
     pontos = coordenadas()
     for site, dica in sorted((amarelos or {}).items()):
         if site in {s.upper() for s in por_site} or site not in pontos:
@@ -262,6 +273,36 @@ def _aneis(geom):
     return [anel for poligono in geom["coordinates"] for anel in poligono]
 
 
+
+FICHA_HTML = '<aside id="ficha" hidden aria-live="polite"></aside><script type="application/json" id="fichas-sites">%s</script>'
+
+FICHA_JS = """
+(() => {
+  const dados = document.getElementById("fichas-sites"), painel = document.getElementById("ficha");
+  if (!dados || !painel) return;
+  const D = JSON.parse(dados.textContent);
+  const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const linhas = (o, campos) => campos.filter(([k]) => o[k]).map(([k, r]) => `<dt>${r}</dt><dd>${esc(o[k])}</dd>`).join("");
+  const bloco = (titulo, itens) => itens.length ? `<h4>${titulo}</h4>${itens.join("")}` : "";
+  function ficha(site, d) {
+    const nome = d.nome_aprox || site;
+    return `<button type="button" class="fechar" aria-label="Fechar">×</button><h3>${esc(nome)}</h3>`
+      + (d.nome_aprox ? '<p class="aviso">Sem pino no Google: posição no centro da cidade.</p>' : "")
+      + bloco("Baterias", d.baterias.map(b => `<dl>${linhas(b, [["autonomia","Autonomia"],["fabricante","Fabricante"],["modelo","Modelo"],["ah","Capacidade (Ah)"],["tensao","Tensão"],["bancos","Bancos"],["fabricacao","Fabricação"],["consumo","Consumo (A)"],["gmg","Possui GMG"]])}</dl>`))
+      + bloco("Gerador", d.geradores.map(g => `<dl><dt>Gerador</dt><dd>${esc(g.nome)}</dd>${linhas(g, [["kva","Potência (kVA)"],["marca","Marca"],["motor","Motor"],["tanque","Tanque (L)"],["consumo","Consumo (L/h)"],["autonomia","Autonomia"],["fabricacao","Fabricação"],["idade","Idade (anos)"],["prev_semestral","Prev. semestral"],["prev_anual","Prev. anual"],["proxima","Próxima prev."]])}</dl>`))
+      + bloco("UPS", d.ups.map(u => `<dl>${linhas(u, [["sigla","Sigla"],["fabricante","Fabricante"],["modelo","Modelo"],["kva","Capacidade (kVA)"],["redundancia","Redundância"],["instalacao","Instalação"],["status","Status"],["obs","Observação"]])}</dl>`))
+      + bloco(`Ar-condicionado (${d.ar.length})`, d.ar.map(a => `<dl>${linhas(a, [["tipo","Tipo"],["fabricante","Fabricante"],["potencia","Potência"],["status","Status"],["local","Local"],["controlador","Controlador"],["controlador_modelo","Modelo controlador"],["operacional","Operacional"]])}</dl>`));
+  }
+  document.addEventListener("click", e => {
+    if (e.target.closest(".fechar")) { painel.hidden = true; return; }
+    const pino = e.target.closest("svg.mapa .pin");
+    if (!pino) return;
+    const d = D[pino.dataset.site];
+    if (!d) { painel.hidden = true; return; }
+    painel.innerHTML = ficha(pino.dataset.site, d); painel.hidden = false;
+  });
+})();
+"""
 
 ZOOM_JS = """
 document.addEventListener("click", e => {
@@ -428,6 +469,12 @@ h2{margin:0 0 12px;font-size:15px}
 .mapa .pin.achado{stroke:var(--text-primary);stroke-width:3;animation:achado .8s ease-in-out 6}
 @keyframes achado{50%{stroke-width:7;stroke-opacity:.35}}
 @media (prefers-reduced-motion:reduce){.mapa .pin.achado{animation:none}}
+.mapa .pin.aprox{fill:#2a78d6}.chip .pin-leg.aprox{background:#2a78d6}
+#ficha{position:fixed;top:12px;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));overflow:auto;z-index:8;background:var(--surface-1);border:1px solid var(--linha);border-radius:12px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.18);font-size:13px}
+#ficha h3{margin:0 24px 8px 0;font-size:17px}#ficha h4{margin:14px 0 4px;font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em}
+#ficha dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px;padding:8px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo)}
+#ficha dt{color:var(--text-secondary)}#ficha dd{margin:0;font-variant-numeric:tabular-nums}
+#ficha .aviso{margin:0;color:var(--text-secondary)}#ficha .fechar{position:absolute;top:8px;right:10px;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--text-secondary)}
 .zoom{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px}
 .zoom button{font:inherit;font-size:15px;min-width:36px;height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--linha);background:var(--surface-1);color:var(--text-primary);cursor:pointer}
 .zoom button:hover{border-color:var(--text-secondary)}
