@@ -14,3 +14,10 @@ Clonado do repositório Religa (`inferiun/Chamados_CEEE_RGE`, pasta `projeto/`).
 
 Os dados da empresa (`regionais_cidades.json`, `sites_coordenadas.json`) não estão no Religa; sem eles o mapa sai só com as cidades.
 Para gerá-los a partir do KML do Google My Maps: `python3 -c "import regionais, relatorios; relatorios.importar_kml('KML'); regionais.importar_kml('KML')"` (dentro de `mapa/`).
+
+## Site (Netlify)
+
+- `site-src/`: cabeçalho igual ao do Religa e as abas **Home / Chamados** e **OMR** (mapa).
+- `build_site.py`: monta `dist/` (site-src + mapa com os dados). Roda na máquina que tem os dados.
+- Publicar: `python3 build_site.py` e depois `netlify deploy --prod --dir=dist` (ou arrastar a pasta `dist/` em app.netlify.com/drop).
+- O `dist/` contém os dados dos sites: não vai para o GitHub (está no `.gitignore`). Proteja o endereço com senha no Netlify.

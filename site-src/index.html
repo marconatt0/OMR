@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>OMR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>/*MAPA_CSS*/</style>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-dentro">
+    <div class="marca">
+      <img src="logo_claro.png" alt="Claro">
+      OMR
+    </div>
+    <nav class="menu-topo" aria-label="Menu">
+      <a href="#/home" data-aba="home">Home / Chamados</a>
+      <a href="#/omr" data-aba="omr">OMR</a>
+    </nav>
+  </div>
+</header>
+
+<main class="conteudo">
+  <section id="aba-home" data-aba="home" hidden>
+    <h1>Home / Chamados</h1>
+    <p class="sub">Esta área será montada depois.</p>
+    <div class="cartao vazio">Em construção.</div>
+  </section>
+
+  <section id="aba-omr" data-aba="omr" hidden>
+    <h1>OMR</h1>
+    <p class="sub">Mapa do RS por regional, com os dados de baterias, geradores, UPS e ar-condicionado de cada site. Clique em um pino para abrir a ficha do site.</p>
+    <!--MAPA-->
+  </section>
+</main>
+
+<div id="dica" role="tooltip" hidden></div>
+<!--FICHAS-->
+<script>/*MAPA_JS*/</script>
+<script src="app.js"></script>
+</body>
+</html>

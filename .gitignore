@@ -5,3 +5,4 @@ mapa/mapa_demo.html
 __pycache__/
 mapa/sites_dados.json
 mapa/dados/
+dist/

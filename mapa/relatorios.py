@@ -304,6 +304,19 @@ FICHA_JS = """
 })();
 """
 
+DICA_JS = """
+(() => {
+  const dica = document.getElementById("dica");
+  document.addEventListener("mousemove", e => {
+    const alvo = e.target.closest("[data-dica]");
+    if (!dica || !alvo || alvo.closest(".info") || document.body.classList.contains("arrastando")) { if (dica && !dica.dataset.fixa) dica.hidden = true; return; }
+    if (dica.dataset.fixa) return;
+    dica.textContent = alvo.dataset.dica; dica.hidden = false;
+    dica.style.left = Math.min(e.clientX + 14, innerWidth - dica.offsetWidth - 8) + "px"; dica.style.top = (e.clientY + 14) + "px";
+  });
+})();
+"""
+
 ZOOM_JS = """
 document.addEventListener("click", e => {
   const caixa = document.getElementById("dica"), botao = e.target.closest(".info");
@@ -470,7 +483,7 @@ h2{margin:0 0 12px;font-size:15px}
 @keyframes achado{50%{stroke-width:7;stroke-opacity:.35}}
 @media (prefers-reduced-motion:reduce){.mapa .pin.achado{animation:none}}
 .mapa .pin.aprox{fill:#2a78d6}.chip .pin-leg.aprox{background:#2a78d6}
-#ficha{position:fixed;top:12px;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));overflow:auto;z-index:8;background:var(--surface-1);border:1px solid var(--linha);border-radius:12px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.18);font-size:13px}
+#ficha{position:fixed;top:84px;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));overflow:auto;z-index:30;background:var(--surface-1);border:1px solid var(--linha);border-radius:12px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.18);font-size:13px}
 #ficha h3{margin:0 24px 8px 0;font-size:17px}#ficha h4{margin:14px 0 4px;font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em}
 #ficha dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px;padding:8px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo)}
 #ficha dt{color:var(--text-secondary)}#ficha dd{margin:0;font-variant-numeric:tabular-nums}

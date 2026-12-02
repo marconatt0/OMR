@@ -1,0 +1,48 @@
+"""
+Monta a pasta dist/ (o site para o Netlify): site-src/ + o mapa com os dados.
+Os dados da empresa (mapa/*.json, mapa/dados/) não vão para o GitHub, então este script roda na SUA máquina
+e o dist/ sai daqui direto para o Netlify (netlify deploy). Sem os dados, o mapa sai só com as cidades.
+Uso:  python3 build_site.py
+"""
+import shutil
+import sys
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI / "mapa"))
+import regionais            # noqa: E402
+import relatorios as r      # noqa: E402
+import sites_dados          # noqa: E402
+
+SRC, DIST = AQUI / "site-src", AQUI / "dist"
+
+
+def mapa_html():
+    ibge = {v["codigo"]: v for v in r.regioes_ibge().values()}
+    dados = sites_dados.dados()
+    aprox = sum(1 for k, d in dados.items() if k.startswith("~") and d.get("lat") is not None)
+    legenda = r.legenda_mapa(
+        [("aprox", "Sem pino no Google (centro da cidade)", aprox, "Sites das planilhas que não têm pino no mapa do Google. O ponto fica no meio da cidade.")] if aprox else [],
+        ("Sites", len(r.coordenadas()) or 0, ""), "")
+    svg = r._mapa_svg({}, ibge, 900, com_queda=set())
+    return ('<section class="cartao mapa-cartao">' + regionais.botoes("regionais")
+            + '<div class="mapa-lado">' + regionais.filtro()
+            + '<div>' + r.busca_site("busca") + '<div class="mapa-caixa">' + svg + r.ZOOM_BOTOES + "</div></div></div>"
+            + legenda + "</section>")
+
+
+def main():
+    if DIST.exists():
+        shutil.rmtree(DIST)
+    shutil.copytree(SRC, DIST)
+    pagina = (SRC / "index.html").read_text()
+    fichas = r.FICHA_HTML.replace("%s", sites_dados.fichas_json())
+    pagina = (pagina.replace("/*MAPA_CSS*/", r.CSS).replace("<!--MAPA-->", mapa_html())
+              .replace("<!--FICHAS-->", fichas).replace("/*MAPA_JS*/", r.ZOOM_JS + r.FICHA_JS + r.DICA_JS))
+    (DIST / "index.html").write_text(pagina)
+    (DIST / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n")
+    print(f"dist/ pronto: {sum(1 for p in DIST.rglob('*') if p.is_file())} arquivos, index.html com {len(pagina) // 1024} KB")
+
+
+if __name__ == "__main__":
+    main()

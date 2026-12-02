@@ -1,0 +1,4 @@
+# O site sai da pasta dist/, montada na sua máquina com: python3 build_site.py
+# (os dados da empresa não estão no GitHub; por isso não há comando de build aqui).
+[build]
+  publish = "dist"

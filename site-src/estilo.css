@@ -1,0 +1,41 @@
+/* Cabeçalho igual ao do Religa (Claro): barra vermelha, logo, menu em pílulas. */
+:root {
+  --claro: #DA291C;
+  --claro-escuro: #B51F14;
+  --tinta: #1A1A1A;
+  --cabo: #5F6368;
+  --ceu: #F3F4F6;
+}
+html { -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+body { font: 400 16px/1.5 "Barlow", system-ui, sans-serif; background: var(--ceu); color: var(--tinta); }
+:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
+
+.topo { background: var(--claro); color: #fff; position: sticky; top: 0; z-index: 20; }
+.topo-dentro { max-width: 1180px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.marca { display: flex; align-items: center; gap: 16px; font-weight: 600; font-size: 18px; white-space: nowrap; }
+.marca img { height: 40px; width: auto; display: block; flex: none; }
+
+.menu-topo { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; font-size: 15px; }
+.menu-topo > a {
+  display: inline-flex; align-items: center; padding: 7px 12px; border-radius: 999px;
+  color: #fff; text-decoration: none; font-weight: 500; white-space: nowrap; transition: background .15s;
+}
+.menu-topo > a:hover { background: rgba(255,255,255,.16); }
+.menu-topo > a[aria-current="page"] { background: rgba(255,255,255,.26); }
+.menu-topo a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.conteudo { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+h1 { margin: 0; font-size: 28px; font-weight: 600; }
+.sub { margin: 4px 0 20px; color: var(--cabo); max-width: 70ch; }
+.vazio { color: var(--cabo); text-align: center; padding: 48px 16px; }
+
+@media (max-width: 760px) {
+  .topo-dentro { flex-wrap: wrap; row-gap: 8px; padding: 12px 16px; }
+  .menu-topo { width: 100%; margin-left: -12px; }
+  .conteudo { padding: 20px 16px 48px; }
+}
+@media (max-width: 420px) {
+  .menu-topo { font-size: 14px; gap: 0; }
+  .menu-topo > a { padding: 7px 9px; }
+}
