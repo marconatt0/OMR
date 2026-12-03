@@ -128,7 +128,8 @@ def carregar():
             aprox_ibge[chave] = ibge
             s.setdefault("nome_aprox", nome)
             s["ibge"] = ibge
-        s[campo].append(valor)
+        if valor not in s[campo]:          # linha repetida na planilha
+            s[campo].append(valor)
 
     for nome, unidade, r in base:
         pôr("bateria", nome + ("_" + unidade if unidade else ""), "baterias", {k: _txt(v) for k, v in zip(
