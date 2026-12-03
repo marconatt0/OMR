@@ -293,9 +293,15 @@ FICHA_JS = """
       + bloco("UPS", d.ups.map(u => `<dl>${linhas(u, [["sigla","Sigla"],["fabricante","Fabricante"],["modelo","Modelo"],["kva","Capacidade (kVA)"],["redundancia","Redundância"],["instalacao","Instalação"],["status","Status"],["obs","Observação"]])}</dl>`))
       + bloco(`Ar-condicionado (${d.ar.length})`, d.ar.map(a => `<dl>${linhas(a, [["tipo","Tipo"],["fabricante","Fabricante"],["potencia","Potência"],["status","Status"],["local","Local"],["controlador","Controlador"],["controlador_modelo","Modelo controlador"],["operacional","Operacional"]])}</dl>`));
   }
+  // o mapa captura o mouse (arrastar/zoom), então o clique chega no svg e não no pino: acha o pino pelo ponto do clique
+  let inicio = null;
+  document.addEventListener("pointerdown", e => { inicio = [e.clientX, e.clientY]; }, true);
   document.addEventListener("click", e => {
     if (e.target.closest(".fechar")) { painel.hidden = true; return; }
-    const pino = e.target.closest("svg.mapa .pin");
+    if (e.target.closest("#ficha")) return;
+    if (inicio && Math.hypot(e.clientX - inicio[0], e.clientY - inicio[1]) > 5) return;   // foi arrastar o mapa
+    const pino = document.elementsFromPoint(e.clientX, e.clientY).find(el => el.matches && el.matches("svg.mapa .pin"))
+      || e.target.closest("svg.mapa .pin");
     if (!pino) return;
     const d = D[pino.dataset.site];
     if (!d) { painel.hidden = true; return; }
