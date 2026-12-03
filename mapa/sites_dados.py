@@ -38,6 +38,19 @@ def norm(s):
     return re.sub(r"[^A-Z0-9]", "", s)
 
 
+# sufixos que não fazem parte do nome do site: " GMG-2", "_2", "_UPS1", "_FCC1A", "FCC2B"
+SUFIXO = re.compile(r"(?:[\s_-]*GMG[\s-]*\d+|_(?:UPS|FCC)\d*[A-Z]?|_\d+[A-Z]?|FCC\d+[A-Z]?)$", re.I)
+
+
+def sem_sufixo(nome):
+    """(nome sem o sufixo, sufixo): 'POAHZS_2' -> ('POAHZS', '2'); 'PAE MF GMG-2' -> ('PAE MF', 'GMG-2')."""
+    nome = str(nome or "").strip()
+    m = SUFIXO.search(nome)
+    if not m or m.start() == 0:
+        return nome, ""
+    return nome[:m.start()].strip(), re.sub(r"^[\s_-]+", "", m.group(0)).upper()
+
+
 def _txt(v):
     if v is None or v == "":
         return None
@@ -79,15 +92,16 @@ def carregar():
     base, cidade_de = [], {}
     for r in _linhas("base_sites.xlsx", "Lista_de_Sites", 6):
         if str(r[2] or "").strip() == "RS" and r[0]:
-            n = norm(re.sub(r"_(UPS|FCC)\d*$", "", str(r[0]).strip(), flags=re.I))
-            base.append((n, r))
+            nome, unidade = sem_sufixo(r[0])
+            n = norm(nome)
+            base.append((nome, unidade, r))
             ibge = str(r[3]) if r[3] else por_nome.get(norm(r[5]))
             if ibge:
                 cidade_de[n] = ibge
 
     def resolver(nome):
         """(chave do site, aproximada?, IBGE) ou (None, ..)."""
-        n0 = norm(re.sub(r"(\s+GMG-?\d+|_\d+)$", "", str(nome or "").strip(), flags=re.I))
+        n0 = norm(sem_sufixo(nome)[0])
         for n in (norm(nome), n0):
             if n in codigos:
                 return codigos[n], False, None
@@ -103,6 +117,8 @@ def carregar():
     aprox_ibge = {}
 
     def pôr(fonte, nome, campo, valor):
+        nome, unidade = sem_sufixo(nome)
+        valor["unidade"] = unidade or None
         chave, aprox, ibge = resolver(nome)
         if not chave:
             sem_local[fonte].append(str(nome))
@@ -110,12 +126,12 @@ def carregar():
         s = sites[chave]
         if aprox:
             aprox_ibge[chave] = ibge
-            s["nome_aprox"] = str(nome).strip()
+            s.setdefault("nome_aprox", nome)
             s["ibge"] = ibge
         s[campo].append(valor)
 
-    for n, r in base:
-        pôr("bateria", n, "baterias", {k: _txt(v) for k, v in zip(
+    for nome, unidade, r in base:
+        pôr("bateria", nome + ("_" + unidade if unidade else ""), "baterias", {k: _txt(v) for k, v in zip(
             ("sigla", "unidade", "cidade", "gmg", "autonomia", "fabricante", "modelo", "fabricacao", "ah", "tensao", "bancos", "consumo"),
             (r[0], r[1], r[5], r[7], r[8], r[9], r[10], r[11], r[12], r[13], r[14], r[15]))})
 
