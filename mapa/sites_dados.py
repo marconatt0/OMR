@@ -1,7 +1,7 @@
 """
 Cruza as planilhas (baterias, geradores, UPS, ar-condicionado) com os sites do mapa.
 
-Entra: dados/base_sites.xlsx, geradores.xlsx, ups.xlsx, ar_controladores.xlsx (dado da empresa, fora do GitHub).
+Entra: dados/autonomias.xlsx, geradores.xlsx, ups.xlsx, ar_controladores.xlsx (dado da empresa, fora do GitHub).
 Sai: sites_dados.json  {chave do site: {"baterias": [...], "geradores": [...], "ups": [...], "ar": [...], "aprox": bool}}
 
 Como o nome da planilha vira site do mapa (primeira regra que acertar):
@@ -19,7 +19,7 @@ import re
 import unicodedata
 import xml.etree.ElementTree as ET
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -52,10 +52,12 @@ def sem_sufixo(nome):
 
 
 def _txt(v):
-    if v is None or v == "":
+    if v is None or v == "" or str(v).startswith("#"):       # vazio e #N/A
         return None
     if isinstance(v, (datetime, date)):
         return v.strftime("%m/%Y") if v.day == 1 else v.strftime("%d/%m/%Y")
+    if isinstance(v, time):
+        return v.strftime("%H:%M")
     if isinstance(v, timedelta):
         return f"{v.total_seconds() / 3600:g} h"
     if isinstance(v, float):
@@ -86,18 +88,20 @@ def carregar():
     codigos = {norm(c): c for c in coord}
     ebt = _nomes_ebt()
 
-    # Base de Sites: bateria + IBGE de cada sigla (só RS)
-    # (as centrais vêm como BGVDTC_UPS, BGVDTC_FCC2...: tudo vira o site BGVDTC; IBGE 0 -> acha pelo nome da cidade)
+    # Autonomias RS: uma linha por equipamento (FCC, FCC-1, UPS...), com site, bateria e FCC na mesma linha
+    # (as centrais vêm como BGVDTC_UPS, BGVDTC_FCC2...: tudo vira o site BGVDTC; sem IBGE na planilha -> acha pelo nome da cidade)
     por_nome = {norm(v["cidade"]): v["codigo"] for v in relatorios.regioes_ibge().values()}
+    linhas = _linhas("autonomias.xlsx", "Lista_de_Sites", 2)
+    H = {h: i for i, h in enumerate(linhas[0]) if h}
     base, cidade_de = [], {}
-    for r in _linhas("base_sites.xlsx", "Lista_de_Sites", 6):
-        if str(r[2] or "").strip() == "RS" and r[0]:
-            nome, unidade = sem_sufixo(r[0])
-            n = norm(nome)
-            base.append((nome, unidade, r))
-            ibge = str(r[3]) if r[3] else por_nome.get(norm(r[5]))
+    for r in linhas[1:]:
+        if r[H["STATION"]]:
+            nome, suf = sem_sufixo(r[H["STATION"]])
+            equip = str(r[H["EQUIPAMENTO"]] or "").strip()
+            base.append((nome, equip if equip not in ("", "FCC") else suf, r))
+            ibge = por_nome.get(norm(r[H["UF-Município"]]))
             if ibge:
-                cidade_de[n] = ibge
+                cidade_de[norm(nome)] = ibge
 
     def resolver(nome):
         """(chave do site, aproximada?, IBGE) ou (None, ..)."""
@@ -112,12 +116,13 @@ def carregar():
                 return "~" + n, True, cidade_de[n]
         return None, False, None
 
-    sites = defaultdict(lambda: {"baterias": [], "geradores": [], "ups": [], "ar": []})
+    sites = defaultdict(lambda: {"baterias": [], "fccs": [], "geradores": [], "ups": [], "ar": []})
     sem_local = defaultdict(list)
     aprox_ibge = {}
 
-    def pôr(fonte, nome, campo, valor):
-        nome, unidade = sem_sufixo(nome)
+    def pôr(fonte, nome, campo, valor, unidade=None):
+        if unidade is None:
+            nome, unidade = sem_sufixo(nome)
         valor["unidade"] = unidade or None
         chave, aprox, ibge = resolver(nome)
         if not chave:
@@ -128,13 +133,27 @@ def carregar():
             aprox_ibge[chave] = ibge
             s.setdefault("nome_aprox", nome)
             s["ibge"] = ibge
-        if valor not in s[campo]:          # linha repetida na planilha
+        if campo == "info":
+            s.setdefault("info", valor)
+        elif valor not in s[campo]:          # linha repetida na planilha
             s[campo].append(valor)
 
+    def g(r, *campos):
+        return {k: _txt(r[H[h]]) for k, h in campos}
+
     for nome, unidade, r in base:
-        pôr("bateria", nome + ("_" + unidade if unidade else ""), "baterias", {k: _txt(v) for k, v in zip(
-            ("sigla", "unidade", "cidade", "gmg", "autonomia", "fabricante", "modelo", "fabricacao", "ah", "tensao", "bancos", "consumo"),
-            (r[0], r[1], r[5], r[7], r[8], r[9], r[10], r[11], r[12], r[13], r[14], r[15]))})
+        pôr("bateria", nome, "info", g(r, ("tecnologia", "TECNOLOGIA / SERVIÇOS"), ("estrutura", "ESTRUTURA"), ("gpon", "GPON"),
+                                    ("monosite", "MONOSITE"), ("tipo", "SITE / CENTRAL")), unidade)
+        bat = g(r, ("autonomia", "AUTONOMIA ESTIMADA"), ("fabricante", "FABRICANTE"), ("modelo", "MODELO"), ("fabricacao", "DATA DE FABRICAÇÃO"),
+                ("ah", "CAPACIDADE DAS BATERIAS (Ah)"), ("tensao", "TENSÃO DAS BATERIAS\n (Chumbo 2v/12v) / (Litio 48v)"),
+                ("bancos", "QTD DE BANCOS DE BATERIAS"), ("consumo", "CONSUMO SITE ATUAL"), ("idade", "IDADE DA BATERIA (ANOS)"),
+                ("autonomia_real", "AUTONOMIA REAL (verificado na falha de AC)"), ("gmg", "POSSUI GMG? (SIM/NÃO)"))
+        if bat["autonomia"] or bat["fabricante"] or bat["modelo"]:
+            pôr("bateria", nome, "baterias", bat, unidade)
+        fcc = g(r, ("marca", "MARCA/MODELO DA FCC"), ("capacidade", "CAPACIDADE DA FCC (A)"), ("tensao_cc", "TENSÃO CC DA FONTE (V)"),
+                ("status", "STATUS (OK/NOK)"), ("auto_teste", "AUTO TESTE"))
+        if fcc["marca"] or fcc["capacidade"]:
+            pôr("fcc", nome, "fccs", fcc, unidade)
 
     for r in _linhas("geradores.xlsx", "Geradores_2026", 2):
         if r[0] and r[2] is not None and str(r[0]).strip().upper() != "SITE":
@@ -171,8 +190,21 @@ def carregar():
     return {"sites": dict(sites), "sem_local": dict(sem_local)}
 
 
+# faixa de autonomia do site (a pior entre as baterias), na ordem do pior para o melhor
+FAIXAS = [("sem", ("SEM AUTONOMIA", "SEM BATERIAS")), ("lt1", ("<1H",)), ("1-2", ("1 E 2H",)), ("2-3", ("2 E 3H",)),
+          ("3-4", ("3 E 4H",)), ("4-8", ("4 E 5H", "5 E 6H", "6 E 7H", "7 E 8H", "≥ 4H")), ("gt8", ("≥ 8H",))]
+
+
+def faixa(texto):
+    t = str(texto or "").upper()
+    return next((i for i, (_, nomes) in enumerate(FAIXAS) if any(n in t for n in nomes)), None)
+
+
 def gravar():
     r = carregar()
+    for d in r["sites"].values():
+        f = [x for x in map(faixa, (b["autonomia"] for b in d["baterias"])) if x is not None]
+        d["aut"] = FAIXAS[min(f)][0] if f else None
     SAIDA.write_text(json.dumps(r["sites"], ensure_ascii=False, indent=1))
     SAIDA.chmod(0o600)
     return r

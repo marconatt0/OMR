@@ -26,7 +26,7 @@ def mapa_html():
         ("Sites", len(r.coordenadas()) or 0, ""), "")
     svg = r._mapa_svg({}, ibge, 900, com_queda=set())
     return ('<section class="cartao mapa-cartao">' + regionais.botoes("regionais")
-            + '<div class="mapa-lado">' + regionais.filtro()
+            + '<div class="mapa-lado"><div class="lado-filtros">' + regionais.filtro() + r.filtro_equip() + '</div>'
             + '<div>' + r.busca_site("busca") + '<div class="mapa-caixa">' + svg + r.ZOOM_BOTOES + "</div></div></div>"
             + legenda + "</section>")
 
@@ -38,7 +38,7 @@ def main():
     pagina = (SRC / "index.html").read_text()
     fichas = r.FICHA_HTML.replace("%s", sites_dados.fichas_json())
     pagina = (pagina.replace("/*MAPA_CSS*/", r.CSS).replace("<!--MAPA-->", mapa_html())
-              .replace("<!--FICHAS-->", fichas).replace("/*MAPA_JS*/", r.ZOOM_JS + r.FICHA_JS + r.DICA_JS))
+              .replace("<!--FICHAS-->", fichas).replace("/*MAPA_JS*/", r.ZOOM_JS + r.FICHA_JS + r.FILTRO_JS + r.DICA_JS))
     (DIST / "index.html").write_text(pagina)
     (DIST / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n")
     print(f"dist/ pronto: {sum(1 for p in DIST.rglob('*') if p.is_file())} arquivos, index.html com {len(pagina) // 1024} KB")

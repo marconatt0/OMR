@@ -288,7 +288,9 @@ FICHA_JS = """
     const nome = d.nome_aprox || site;
     return `<button type="button" class="fechar" aria-label="Fechar">×</button><h3>${esc(nome)}</h3>`
       + (d.nome_aprox ? '<p class="aviso">Sem pino no Google: posição no centro da cidade.</p>' : "")
-      + bloco("Baterias", d.baterias.map(b => `<dl>${linhas(b, [["unidade","Unidade"],["autonomia","Autonomia"],["fabricante","Fabricante"],["modelo","Modelo"],["ah","Capacidade (Ah)"],["tensao","Tensão"],["bancos","Bancos"],["fabricacao","Fabricação"],["consumo","Consumo (A)"],["gmg","Possui GMG"]])}</dl>`))
+      + bloco("Site", d.info ? [`<dl>${linhas(d.info, [["tecnologia","Tecnologia"],["estrutura","Estrutura"],["gpon","GPON"],["monosite","Monosite"],["tipo","Tipo"]])}</dl>`] : [])
+      + bloco("Baterias", d.baterias.map(b => `<dl>${linhas(b, [["unidade","Unidade"],["autonomia","Autonomia"],["fabricante","Fabricante"],["modelo","Modelo"],["ah","Capacidade (Ah)"],["tensao","Tensão"],["bancos","Bancos"],["fabricacao","Fabricação"],["idade","Idade (anos)"],["consumo","Consumo (A)"],["autonomia_real","Autonomia real"],["gmg","Possui GMG"]])}</dl>`))
+      + bloco("FCC (retificador)", (d.fccs || []).map(f => `<dl>${linhas(f, [["unidade","Unidade"],["marca","Marca/modelo"],["capacidade","Capacidade (A)"],["tensao_cc","Tensão CC (V)"],["status","Status"],["auto_teste","Auto teste"]])}</dl>`))
       + bloco("Gerador", d.geradores.map(g => `<dl>${linhas(g, [["unidade","Unidade"],["kva","Potência (kVA)"],["marca","Marca"],["motor","Motor"],["tanque","Tanque (L)"],["consumo","Consumo (L/h)"],["autonomia","Autonomia"],["fabricacao","Fabricação"],["idade","Idade (anos)"],["prev_semestral","Prev. semestral"],["prev_anual","Prev. anual"],["proxima","Próxima prev."]])}</dl>`))
       + bloco("UPS", d.ups.map(u => `<dl>${linhas(u, [["unidade","Unidade"],["fabricante","Fabricante"],["modelo","Modelo"],["kva","Capacidade (kVA)"],["redundancia","Redundância"],["instalacao","Instalação"],["status","Status"],["obs","Observação"]])}</dl>`))
       + bloco(`Ar-condicionado (${d.ar.length})`, d.ar.map(a => `<dl>${linhas(a, [["tipo","Tipo"],["fabricante","Fabricante"],["potencia","Potência"],["status","Status"],["local","Local"],["controlador","Controlador"],["controlador_modelo","Modelo controlador"],["operacional","Operacional"]])}</dl>`));
@@ -307,6 +309,43 @@ FICHA_JS = """
     if (!d) { painel.hidden = true; return; }
     painel.innerHTML = ficha(pino.dataset.site, d); painel.hidden = false;
   });
+})();
+"""
+
+def filtro_equip():
+    """Filtros ao lado do mapa: equipamentos (marcados = o site tem todos) e, fechado, a autonomia do site."""
+    caixa = lambda atr, v, r: f'<label><input type="checkbox" data-{atr}="{v}"><span>{r}</span></label>'
+    equip = "".join(caixa("eq", v, r) for v, r in (("gmg", "GMG"), ("bat", "Bateria"), ("arcon", "Arcon (ar-condicionado)"), ("ups", "UPS")))
+    aut = "".join(caixa("aut", v, r) for v, r in (("sem", "Sem autonomia"), ("lt1", "&lt; 1h"), ("1-2", "Entre 1 e 2h"), ("2-3", "Entre 2 e 3h"),
+                                                  ("3-4", "Entre 3 e 4h"), ("4-8", "Entre 4 e 8h"), ("gt8", "&gt; 8h")))
+    return ('<fieldset class="filtro-eq"><legend>Sites que têm</legend>' + equip +
+            '<p class="filtro-nota" id="filtro-cont"></p></fieldset>'
+            '<details class="filtro-eq filtro-aut"><summary>Autonomia do site</summary>' + aut + "</details>")
+
+
+FILTRO_JS = """
+(() => {
+  const dados = document.getElementById("fichas-sites");
+  if (!dados || !document.querySelector(".filtro-eq")) return;
+  const D = JSON.parse(dados.textContent);
+  const pinos = [...document.querySelectorAll("svg.mapa .pin[data-site]")].map(p => {
+    const d = D[p.dataset.site];
+    return [p, d && {gmg: d.geradores.length > 0 || d.baterias.some(b => b.gmg === "SIM"), bat: d.baterias.length > 0,
+                     arcon: d.ar.length > 0, ups: d.ups.length > 0, aut: d.aut}];
+  });
+  const marcados = atr => [...document.querySelectorAll(`.filtro-eq [data-${atr}]:checked`)].map(c => c.dataset[atr]);
+  function aplicar() {
+    const eq = marcados("eq"), aut = marcados("aut"), filtrando = eq.length || aut.length;
+    let n = 0;
+    pinos.forEach(([p, t]) => {
+      const ok = !filtrando || (t && eq.every(k => t[k]) && (!aut.length || aut.includes(t.aut)));
+      p.classList.toggle("fora", !ok);
+      if (ok) n++;
+    });
+    document.getElementById("filtro-cont").textContent = filtrando ? `${n} de ${pinos.length} sites no mapa` : "Marcados: só sites que têm todos.";
+  }
+  document.querySelectorAll(".filtro-eq input").forEach(c => c.addEventListener("change", aplicar));
+  aplicar();
 })();
 """
 
@@ -439,6 +478,7 @@ document.querySelectorAll("svg.mapa").forEach(svg => {
       aplicar([x - w / 2, y - h / 2, w, h]);
       svg.querySelectorAll(".achado").forEach(p => p.classList.remove("achado"));
       pino.parentNode.appendChild(pino);
+      pino.classList.remove("fora");
       pino.classList.add("achado");
       aviso.textContent = (pino.dataset.dica || termo).split("\\n")[0];
       busca.scrollIntoView({behavior: "smooth", block: "start"});
@@ -494,6 +534,12 @@ h2{margin:0 0 12px;font-size:15px}
 #ficha dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px;padding:8px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo)}
 #ficha dt{color:var(--text-secondary)}#ficha dd{margin:0;font-variant-numeric:tabular-nums}
 #ficha .aviso{margin:0;color:var(--text-secondary)}#ficha .fechar{position:absolute;top:8px;right:10px;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--text-secondary)}
+.mapa .pin.fora{display:none}
+.lado-filtros{display:flex;flex-direction:column;gap:10px;min-width:0}
+.filtro-eq{border:1px solid var(--linha);border-radius:10px;padding:8px 10px;margin:0;font-size:13px;min-width:0}
+.filtro-eq legend,.filtro-eq summary{font-size:13px;font-weight:600;padding:0 4px}.filtro-eq summary{cursor:pointer;padding:0}
+.filtro-eq label{display:flex;align-items:center;gap:6px;padding:3px 2px;cursor:pointer;color:var(--text-primary)}.filtro-eq input{margin:0;flex:none}
+.filtro-aut[open] summary{margin-bottom:4px}
 .zoom{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px}
 .zoom button{font:inherit;font-size:15px;min-width:36px;height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--linha);background:var(--surface-1);color:var(--text-primary);cursor:pointer}
 .zoom button:hover{border-color:var(--text-secondary)}
