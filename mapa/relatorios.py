@@ -60,7 +60,8 @@ def importar_kml(caminho):
     os pontos sem código de site (setores, oficinas) ficam de fora. Devolve quantos sites gravou."""
     import xml.etree.ElementTree as ET
     k = "{http://www.opengis.net/kml/2.2}"
-    codigo = re.compile(r"^RS[A-Z0-9]{4,6}$")
+    # código do site: RS... e, na pasta EBT, também ERS0156/NRS0003 (estações da fixa: BGV VG, CAN DM...; 08/12/2026)
+    codigo = re.compile(r"^(?:RS[A-Z0-9]{4,6}|[EN]RS\d{4})$")
     sites, nomes_ebt = {}, {}
     for pasta in ET.parse(caminho).getroot().iter(k + "Folder"):
         movel = "MÓVEL" in (pasta.findtext(k + "name") or "").upper()
@@ -70,6 +71,12 @@ def importar_kml(caminho):
                 continue
             lon, lat = (float(v) for v in coord.strip().split(",")[:2])
             dados = {d.get("name"): (d.findtext(k + "value") or "") for d in ponto.iter(k + "Data")}
+            pino = (ponto.findtext(k + "name") or "").strip().upper()
+            if "EBT" in (pasta.findtext(k + "name") or "").upper() and not dados.get("NOME CLARO") and re.fullmatch(r"[A-Z]{3,4} [A-Z0-9]{1,5}", pino):
+                # pino EBT sem NOME CLARO (CSL VS): o nome do pino, sem espaço, é a chave
+                sites[pino.replace(" ", "")] = {"lat": lat, "lon": lon}
+                nomes_ebt[pino.replace(" ", "")] = pino
+                continue
             for nome in ((ponto.findtext(k + "name") or ""), dados.get("NOME CLARO", "")):
                 nome = nome.strip().upper()
                 if re.match(r"^RSRS[A-Z0-9]{4,6}$", nome):      # erro de digitação visto no mapa: RSRSSLL02
@@ -185,22 +192,13 @@ def _mapa_svg(contagem_cidade, ibge_por_codigo, largura=640, chamados=(), com_qu
         if r.get("lat") is not None:
             por_site[r["site"]].append(r)
     if com_queda is not None:
-        por_ibge = {v["cidade"].upper(): k for k, v in ibge_por_codigo.items()}
         for site, ponto in sorted(coordenadas().items()):
             if site in com_queda:
                 continue
             nome = nome_ebt(ponto.get("nome_ebt"))
             quem = f"{nome} ({site})" if nome else site
             extra = (" · " + sites_dados.resumo(sd[site])) if site in sd else ""
-            if movel(site):
-                # site móvel: vale a cidade, não o endereço do Google. Com planilha, já sai como ~COW (azul); sem, vai para o meio da cidade
-                cod = por_ibge.get(str(ponto.get("cidade_ibge") or "").upper())
-                centro = centro_cidade(cod) if cod else None
-                if centro and "~" + re.sub(r"[^A-Z0-9]", "", site.upper()) not in sd:
-                    x, y = xy(centro[1], centro[0])
-                    verdes.append(f'<circle class="pin aprox" cx="{x:.1f}" cy="{y:.1f}" r="3.4" data-px="7" data-site="{html.escape(site)}" '
-                                  f'data-reg="{regionais.do_chamado({"site": site, "codigo": cod}) or ""}" '
-                                  f'data-dica="{html.escape(f"{site} · site móvel (posição no centro da cidade){extra}")}"/>')
+            if movel(site):         # site móvel (COW, carrinho): fora do mapa, fica na lista do canto (lista_moveis)
                 continue
             x, y = xy(ponto["lon"], ponto["lat"])
             dica = f'{quem} · {ponto.get("cidade_ibge") or "fora do RS"} · sem registro de queda no período{extra}'
@@ -208,7 +206,7 @@ def _mapa_svg(contagem_cidade, ibge_por_codigo, largura=640, chamados=(), com_qu
                           f'data-nome="{html.escape(nome)}" data-reg="{regionais.do_site(site)}" '
                           f'data-dica="{html.escape(dica)}"/>')
     for chave, d in sorted(sd.items()):        # site sem pino no Google (central, hub, móvel): meio da cidade, em azul
-        if chave.startswith("~") and d.get("lat") is not None and com_queda is not None:
+        if chave.startswith("~") and d.get("lat") is not None and com_queda is not None and not d.get("cow"):
             x, y = xy(d["lon"], d["lat"])
             sigla = reg["cidades"].get(d.get("ibge")) if reg else ""
             nome = d.get("nome_aprox", chave[1:])
@@ -252,6 +250,20 @@ def _mapa_svg(contagem_cidade, ibge_por_codigo, largura=640, chamados=(), com_qu
             f'aria-label="Mapa do RS com a quantidade de chamados por cidade">'
             f'<g class="cidades">{"".join(cidades)}</g>{regionais.divisas(xy)}<g class="verdes">{"".join(verdes)}</g>'
             f'<g class="amarelos">{"".join(manut)}</g><g class="vermelhos">{"".join(vermelhos)}</g><g class="nomes">{"".join(nomes)}</g>{regionais.siglas(xy)}</svg>')
+
+
+def lista_moveis():
+    """Sites móveis (COW, carrinho) das planilhas: não viram pino (o lugar muda), ficam numa lista recolhida no canto
+    do mapa (pedido de 08/12/2026). Clicar abre a mesma ficha dos pinos; os filtros de equipamento/autonomia também valem aqui."""
+    sd = sites_dados.dados()
+    cows = sorted(k for k, d in sd.items() if d.get("cow"))
+    if not cows:
+        return ""
+    itens = "".join(
+        f'<li><button type="button" data-site="{html.escape(k)}" data-dica="{html.escape(" · ".join(filter(None, (k, sd[k].get("cidade"), sites_dados.resumo(sd[k])))))}">'
+        f'{html.escape(k)}<span>{html.escape(sd[k].get("cidade") or "")}</span></button></li>' for k in cows)
+    return (f'<details class="moveis"><summary>Sites móveis (COW) <b>{len(cows)}</b></summary>'
+            f'<p>Carrinhos: ficam fora do mapa. Clique para ver a ficha.</p><ul>{itens}</ul></details>')
 
 
 def busca_site(id_):
@@ -316,8 +328,9 @@ FICHA_JS = """
   function ficha(site, d) {
     const nome = d.nome_aprox || d.nome || site;
     return `<button type="button" class="fechar" aria-label="Fechar">×</button><h3>${esc(nome)}</h3>`
-      + (d.nome ? `<p class="aviso">Código: ${esc(site)}</p>` : "")
+      + (d.nome && d.nome.replace(/-/g, "") !== site ? `<p class="aviso">Código: ${esc(site)}</p>` : "")
       + (d.nome_aprox ? '<p class="aviso">Sem pino no Google: posição no centro da cidade.</p>' : "")
+      + (d.cow ? `<p class="aviso">Site móvel (COW)${d.cidade ? " · " + esc(d.cidade) : ""}: fora do mapa.</p>` : "")
       + bloco("Site", d.info ? [`<dl>${linhas(d.info, [["tecnologia","Tecnologia"],["estrutura","Estrutura"],["gpon","GPON"],["monosite","Monosite"],["tipo","Tipo"]])}</dl>`] : [])
       + bloco("Baterias", d.baterias.map(b => `<dl>${linhas(b, [["unidade","Unidade"],["autonomia","Autonomia"],["fabricante","Fabricante"],["modelo","Modelo"],["ah","Capacidade (Ah)"],["tensao","Tensão"],["bancos","Bancos"],["fabricacao","Fabricação"],["idade","Idade (anos)"],["consumo","Consumo (A)"],["autonomia_real","Autonomia real"],["gmg","Possui GMG"]])}</dl>`))
       + bloco("FCC (retificador)", (d.fccs || []).map(f => `<dl>${linhas(f, [["unidade","Unidade"],["marca","Marca/modelo"],["capacidade","Capacidade (A)"],["tensao_cc","Tensão CC (V)"],["status","Status"],["auto_teste","Auto teste"]])}</dl>`))
@@ -331,6 +344,8 @@ FICHA_JS = """
   document.addEventListener("click", e => {
     if (e.target.closest(".fechar")) { painel.hidden = true; return; }
     if (e.target.closest("#ficha")) return;
+    const movel = e.target.closest(".moveis [data-site]");      // lista dos sites móveis (COW) no canto do mapa
+    if (movel) { painel.innerHTML = ficha(movel.dataset.site, D[movel.dataset.site]); painel.hidden = false; return; }
     if (inicio && Math.hypot(e.clientX - inicio[0], e.clientY - inicio[1]) > 5) return;   // foi arrastar o mapa
     const pino = document.elementsFromPoint(e.clientX, e.clientY).find(el => el.matches && el.matches("svg.mapa .pin"))
       || e.target.closest("svg.mapa .pin");
@@ -358,7 +373,8 @@ FILTRO_JS = """
   const dados = document.getElementById("fichas-sites");
   if (!dados || !document.querySelector(".filtro-eq")) return;
   const D = JSON.parse(dados.textContent);
-  const pinos = [...document.querySelectorAll("svg.mapa .pin[data-site]")].map(p => {
+  // os pinos e a lista dos sites móveis (COW): o filtro vale para os dois, a contagem é só dos pinos
+  const pinos = [...document.querySelectorAll("svg.mapa .pin[data-site], .moveis [data-site]")].map(p => {
     const d = D[p.dataset.site];
     return [p, d && {gmg: d.geradores.length > 0 || d.baterias.some(b => b.gmg === "SIM"), bat: d.baterias.length > 0,
                      arcon: d.ar.length > 0, ups: d.ups.length > 0, aut: d.aut}];
@@ -370,9 +386,10 @@ FILTRO_JS = """
     pinos.forEach(([p, t]) => {
       const ok = !filtrando || (t && eq.every(k => t[k]) && (!aut.length || aut.includes(t.aut)));
       p.classList.toggle("fora", !ok);
-      if (ok) n++;
+      if (ok && p.matches(".pin")) n++;
     });
-    document.getElementById("filtro-cont").textContent = filtrando ? `${n} de ${pinos.length} sites no mapa` : "Marcados: só sites que têm todos.";
+    const total = pinos.filter(([p]) => p.matches(".pin")).length;
+    document.getElementById("filtro-cont").textContent = filtrando ? `${n} de ${total} sites no mapa` : "Marcados: só sites que têm todos.";
   }
   document.querySelectorAll(".filtro-eq input").forEach(c => c.addEventListener("change", aplicar));
   aplicar();
@@ -461,7 +478,7 @@ document.querySelectorAll("svg.mapa").forEach(svg => {
   const busca = caixa.querySelector(".busca-site");
   if (busca) {
     const campo = busca.querySelector("input"), aviso = busca.querySelector(".busca-aviso");
-    const pinos = () => [...svg.querySelectorAll("[data-site]")];
+    const pinos = () => [...svg.querySelectorAll("[data-site]"), ...caixa.querySelectorAll(".moveis [data-site]")];
     // cada pino tem o código (RSALG1E; sem pino no Google leva ~ na frente) e, nos EBT, o nome (ALG-GM): acha por qualquer um, com ou sem hífen/espaço
     const nomesDe = p => [p.dataset.site.toUpperCase().replace(/^~/, ""), (p.dataset.nome || "").toUpperCase()].filter(Boolean);
     const limpa = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -506,6 +523,11 @@ document.querySelectorAll("svg.mapa").forEach(svg => {
       }
       termo = limpa(campo.value);
       const pino = pinos().filter(p => nomesDe(p).some(n => limpa(n) === termo)).pop();
+      if (pino.closest(".moveis")) {       // site móvel (COW): sem pino, abre a lista do canto e a ficha
+        pino.closest("details").open = true; pino.classList.remove("fora"); pino.click();
+        aviso.textContent = pino.dataset.dica + " · site móvel, fora do mapa (lista no canto).";
+        return;
+      }
       const reg = pino.dataset.reg && caixa.querySelector(`.filtro-reg input[value="${pino.dataset.reg}"]`);
       if (reg && !reg.checked) { reg.checked = true; reg.dispatchEvent(new Event("change")); }
       const verdes = caixa.querySelector(".ver-verdes input");
@@ -571,6 +593,12 @@ h2{margin:0 0 12px;font-size:15px}
 #ficha dt{color:var(--text-secondary)}#ficha dd{margin:0;font-variant-numeric:tabular-nums}
 #ficha .aviso{margin:0;color:var(--text-secondary)}#ficha .fechar{position:absolute;top:8px;right:10px;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--text-secondary)}
 .mapa .pin.fora{display:none}
+.moveis{position:absolute;left:8px;bottom:8px;max-width:210px;font-size:12px;background:var(--surface-1);border:1px solid var(--linha);border-radius:8px;padding:5px 8px;opacity:.95}
+.moveis summary{font-weight:600;color:var(--text-secondary)}.moveis summary b{color:var(--text-primary);font-variant-numeric:tabular-nums}
+.moveis p{margin:4px 0;color:var(--text-secondary)}.moveis ul{list-style:none;margin:0;padding:0;max-height:150px;overflow:auto}
+.moveis button{display:flex;justify-content:space-between;gap:8px;width:100%;font:inherit;padding:3px 4px;border:0;border-radius:4px;background:none;color:var(--text-primary);cursor:pointer;text-align:left}
+.moveis button:hover{background:var(--fundo)}.moveis button span{color:var(--text-secondary)}.moveis .fora{display:none}
+.pptx .moveis{display:none}
 .lado-filtros{display:flex;flex-direction:column;gap:10px;min-width:0}
 .filtro-eq{border:1px solid var(--linha);border-radius:10px;padding:8px 10px;margin:0;font-size:13px;min-width:0}
 .filtro-eq legend,.filtro-eq summary{font-size:13px;font-weight:600;padding:0 4px}.filtro-eq summary{cursor:pointer;padding:0}

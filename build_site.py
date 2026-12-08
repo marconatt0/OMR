@@ -23,11 +23,11 @@ def mapa_html():
     aprox = sum(1 for k, d in dados.items() if k.startswith("~") and d.get("lat") is not None)
     legenda = r.legenda_mapa(
         [("aprox", "Sem pino no Google (centro da cidade)", aprox, "Sites das planilhas que não têm pino no mapa do Google. O ponto fica no meio da cidade.")] if aprox else [],
-        ("Sites", len(r.coordenadas()) or 0, ""), "")
+        ("Sites", sum(1 for s in r.coordenadas() if not r.movel(s)), ""), "")
     svg = r._mapa_svg({}, ibge, 900, com_queda=set())
     return ('<section class="cartao mapa-cartao">' + regionais.botoes("regionais")
             + '<div class="mapa-lado"><div class="lado-filtros">' + regionais.filtro() + r.filtro_equip() + '</div>'
-            + '<div>' + r.busca_site("busca") + '<div class="mapa-caixa">' + svg + r.ZOOM_BOTOES + "</div></div></div>"
+            + '<div>' + r.busca_site("busca") + '<div class="mapa-caixa">' + svg + r.ZOOM_BOTOES + r.lista_moveis() + "</div></div></div>"
             + legenda + "</section>")
 
 
