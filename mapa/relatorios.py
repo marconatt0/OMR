@@ -432,7 +432,8 @@ document.querySelectorAll("svg.mapa").forEach(svg => {
   if (busca) {
     const campo = busca.querySelector("input"), aviso = busca.querySelector(".busca-aviso");
     const pinos = () => [...svg.querySelectorAll("[data-site]")];
-    const nomes = [...new Set(pinos().map(p => p.dataset.site.toUpperCase()))].sort();
+    const nomeDe = p => p.dataset.site.toUpperCase().replace(/^~/, "");   // site sem pino no Google leva ~ na chave
+    const nomes = [...new Set(pinos().map(nomeDe))].sort();
     busca.querySelector("datalist").innerHTML = nomes.map(n => `<option value="${n}">`).join("");
     let apagar = null;
     // nada parecido: sugere os 5 nomes mais próximos (menos letras trocadas)
@@ -469,7 +470,7 @@ document.querySelectorAll("svg.mapa").forEach(svg => {
         }
         termo = campo.value = parecidos[0];
       }
-      const pino = pinos().filter(p => p.dataset.site.toUpperCase() === termo).pop();
+      const pino = pinos().filter(p => nomeDe(p) === termo).pop();
       const reg = pino.dataset.reg && caixa.querySelector(`.filtro-reg input[value="${pino.dataset.reg}"]`);
       if (reg && !reg.checked) { reg.checked = true; reg.dispatchEvent(new Event("change")); }
       const verdes = caixa.querySelector(".ver-verdes input");
