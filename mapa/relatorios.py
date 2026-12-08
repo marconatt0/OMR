@@ -61,7 +61,7 @@ def importar_kml(caminho):
     import xml.etree.ElementTree as ET
     k = "{http://www.opengis.net/kml/2.2}"
     codigo = re.compile(r"^RS[A-Z0-9]{4,6}$")
-    sites = {}
+    sites, nomes_ebt = {}, {}
     for pasta in ET.parse(caminho).getroot().iter(k + "Folder"):
         movel = "MÓVEL" in (pasta.findtext(k + "name") or "").upper()
         for ponto in pasta.findall(k + "Placemark"):
@@ -76,8 +76,13 @@ def importar_kml(caminho):
                     nome = nome[2:]
                 if codigo.match(nome) and (movel or nome not in sites):
                     sites[nome] = {"lat": lat, "lon": lon}
-    for dados in sites.values():
+                pino = (ponto.findtext(k + "name") or "").strip().upper()
+                if codigo.match(nome) and pino != nome and not movel:     # pasta EBT: o nome do pino (ALG GM) é o nome do site
+                    nomes_ebt[nome] = pino
+    for nome, dados in sites.items():
         dados["cidade_ibge"] = cidade_do_ponto(dados["lat"], dados["lon"])
+        if nome in nomes_ebt:
+            dados["nome_ebt"] = nomes_ebt[nome]
     COORDENADAS.write_text(json.dumps(sites, ensure_ascii=False, indent=1))
     COORDENADAS.chmod(0o600)
     return len(sites)
@@ -93,6 +98,17 @@ def coordenadas():
 def movel(site):
     """Site móvel (COW no nome, pedido de 24/11/2026): o endereço do mapa do Google não vale, vale a cidade da planilha."""
     return "COW" in str(site or "").upper()
+
+
+def nome_ebt(nome):
+    """Nome do site EBT no padrão XXX-XX: 'ALG GM' -> 'ALG-GM', 'CZA JV1' -> 'CZA-JV1'; sem espaço, 'BGVDTC' -> 'BGV-DTC'.
+    Código RS... (RSCOW07) e nomes de outro formato ficam como são."""
+    n = str(nome or "").strip().upper()
+    if re.fullmatch(r"[A-Z0-9]{2,4}[ -][A-Z0-9]{1,5}", n):
+        return n.replace(" ", "-")
+    if re.fullmatch(r"[A-Z]{3}[A-Z0-9]{2,5}", n) and not n.startswith("RS"):
+        return n[:3] + "-" + n[3:]
+    return n
 
 
 _centros = {}
@@ -169,23 +185,36 @@ def _mapa_svg(contagem_cidade, ibge_por_codigo, largura=640, chamados=(), com_qu
         if r.get("lat") is not None:
             por_site[r["site"]].append(r)
     if com_queda is not None:
+        por_ibge = {v["cidade"].upper(): k for k, v in ibge_por_codigo.items()}
         for site, ponto in sorted(coordenadas().items()):
-            if site in com_queda or movel(site):
+            if site in com_queda:
+                continue
+            nome = nome_ebt(ponto.get("nome_ebt"))
+            quem = f"{nome} ({site})" if nome else site
+            extra = (" · " + sites_dados.resumo(sd[site])) if site in sd else ""
+            if movel(site):
+                # site móvel: vale a cidade, não o endereço do Google. Com planilha, já sai como ~COW (azul); sem, vai para o meio da cidade
+                cod = por_ibge.get(str(ponto.get("cidade_ibge") or "").upper())
+                centro = centro_cidade(cod) if cod else None
+                if centro and "~" + re.sub(r"[^A-Z0-9]", "", site.upper()) not in sd:
+                    x, y = xy(centro[1], centro[0])
+                    verdes.append(f'<circle class="pin aprox" cx="{x:.1f}" cy="{y:.1f}" r="3.4" data-px="7" data-site="{html.escape(site)}" '
+                                  f'data-reg="{regionais.do_chamado({"site": site, "codigo": cod}) or ""}" '
+                                  f'data-dica="{html.escape(f"{site} · site móvel (posição no centro da cidade){extra}")}"/>')
                 continue
             x, y = xy(ponto["lon"], ponto["lat"])
-            dica = f'{site} · {ponto.get("cidade_ibge") or "fora do RS"} · sem registro de queda no período'
-            if site in sd:
-                dica += " · " + sites_dados.resumo(sd[site])
+            dica = f'{quem} · {ponto.get("cidade_ibge") or "fora do RS"} · sem registro de queda no período{extra}'
             verdes.append(f'<circle class="pin verde" cx="{x:.1f}" cy="{y:.1f}" r="2.3" data-px="4" data-site="{html.escape(site)}" '
-                          f'data-reg="{regionais.do_site(site)}" '
+                          f'data-nome="{html.escape(nome)}" data-reg="{regionais.do_site(site)}" '
                           f'data-dica="{html.escape(dica)}"/>')
-    for chave, d in sorted(sd.items()):        # site sem pino no Google (central, hub): meio da cidade, em azul
+    for chave, d in sorted(sd.items()):        # site sem pino no Google (central, hub, móvel): meio da cidade, em azul
         if chave.startswith("~") and d.get("lat") is not None and com_queda is not None:
             x, y = xy(d["lon"], d["lat"])
             sigla = reg["cidades"].get(d.get("ibge")) if reg else ""
-            dica = f'{d.get("nome_aprox", chave[1:])} · sem pino no Google (posição no centro da cidade) · {sites_dados.resumo(d)}'
+            nome = d.get("nome_aprox", chave[1:])
+            dica = f'{nome} · sem pino no Google (posição no centro da cidade) · {sites_dados.resumo(d)}'
             verdes.append(f'<circle class="pin aprox" cx="{x:.1f}" cy="{y:.1f}" r="3.4" data-px="7" data-site="{html.escape(chave)}" '
-                          f'data-reg="{sigla or ""}" data-dica="{html.escape(dica)}"/>')
+                          f'data-nome="{html.escape(nome)}" data-reg="{sigla or ""}" data-dica="{html.escape(dica)}"/>')
     pontos = coordenadas()
     for site, dica in sorted((amarelos or {}).items()):
         if site in {s.upper() for s in por_site} or site not in pontos:
@@ -285,8 +314,9 @@ FICHA_JS = """
   const linhas = (o, campos) => campos.filter(([k]) => o[k]).map(([k, r]) => `<dt>${r}</dt><dd>${esc(o[k])}</dd>`).join("");
   const bloco = (titulo, itens) => itens.length ? `<h4>${titulo}</h4>${itens.join("")}` : "";
   function ficha(site, d) {
-    const nome = d.nome_aprox || site;
+    const nome = d.nome_aprox || d.nome || site;
     return `<button type="button" class="fechar" aria-label="Fechar">×</button><h3>${esc(nome)}</h3>`
+      + (d.nome ? `<p class="aviso">Código: ${esc(site)}</p>` : "")
       + (d.nome_aprox ? '<p class="aviso">Sem pino no Google: posição no centro da cidade.</p>' : "")
       + bloco("Site", d.info ? [`<dl>${linhas(d.info, [["tecnologia","Tecnologia"],["estrutura","Estrutura"],["gpon","GPON"],["monosite","Monosite"],["tipo","Tipo"]])}</dl>`] : [])
       + bloco("Baterias", d.baterias.map(b => `<dl>${linhas(b, [["unidade","Unidade"],["autonomia","Autonomia"],["fabricante","Fabricante"],["modelo","Modelo"],["ah","Capacidade (Ah)"],["tensao","Tensão"],["bancos","Bancos"],["fabricacao","Fabricação"],["idade","Idade (anos)"],["consumo","Consumo (A)"],["autonomia_real","Autonomia real"],["gmg","Possui GMG"]])}</dl>`))
@@ -432,8 +462,10 @@ document.querySelectorAll("svg.mapa").forEach(svg => {
   if (busca) {
     const campo = busca.querySelector("input"), aviso = busca.querySelector(".busca-aviso");
     const pinos = () => [...svg.querySelectorAll("[data-site]")];
-    const nomeDe = p => p.dataset.site.toUpperCase().replace(/^~/, "");   // site sem pino no Google leva ~ na chave
-    const nomes = [...new Set(pinos().map(nomeDe))].sort();
+    // cada pino tem o código (RSALG1E; sem pino no Google leva ~ na frente) e, nos EBT, o nome (ALG-GM): acha por qualquer um, com ou sem hífen/espaço
+    const nomesDe = p => [p.dataset.site.toUpperCase().replace(/^~/, ""), (p.dataset.nome || "").toUpperCase()].filter(Boolean);
+    const limpa = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const nomes = [...new Set(pinos().flatMap(nomesDe))].sort();
     busca.querySelector("datalist").innerHTML = nomes.map(n => `<option value="${n}">`).join("");
     let apagar = null;
     // nada parecido: sugere os 5 nomes mais próximos (menos letras trocadas)
@@ -448,7 +480,7 @@ document.querySelectorAll("svg.mapa").forEach(svg => {
     };
     const sugestoes = termo => {
       const alvo = termo.startsWith("RS") ? termo : "RS" + termo;
-      const perto = nomes.map(n => [distancia(alvo, n), n]).filter(([d]) => d <= 3).sort((a, b) => a[0] - b[0]).slice(0, 5);
+      const perto = nomes.map(n => [Math.min(distancia(alvo, limpa(n)), distancia(termo, limpa(n))), n]).filter(([d]) => d <= 3).sort((a, b) => a[0] - b[0]).slice(0, 5);
       return perto.length ? " Parecidos: " + perto.map(([, n]) => n).join(", ") + "." : "";
     };
     // escolher um site na lista de sugestões já leva até ele, sem precisar clicar em Pesquisar
@@ -457,20 +489,23 @@ document.querySelectorAll("svg.mapa").forEach(svg => {
     });
     busca.addEventListener("submit", e => {
       e.preventDefault();
-      let termo = campo.value.replace(/\\s+/g, "").toUpperCase();   // "rs pno13" vira RSPNO13
+      let termo = limpa(campo.value);   // "rs pno13" vira RSPNO13; "alg-gm" vira ALGGM
       aviso.textContent = "";
       if (!termo) { campo.focus(); return; }
-      if (!nomes.includes(termo)) {
-        const parecidos = nomes.filter(n => n.includes(termo));
+      const exato = nomes.find(n => limpa(n) === termo);
+      if (exato) campo.value = exato;
+      else {
+        const parecidos = nomes.filter(n => limpa(n).includes(termo));
         if (parecidos.length !== 1) {
           aviso.textContent = parecidos.length ? `${parecidos.length} sites têm "${termo}" no nome. Escolha um na lista.`
                                                : `O site ${termo} não está no mapa.` + sugestoes(termo);
           busca.scrollIntoView({behavior: "smooth", block: "center"});
           return;
         }
-        termo = campo.value = parecidos[0];
+        campo.value = parecidos[0];
       }
-      const pino = pinos().filter(p => nomeDe(p) === termo).pop();
+      termo = limpa(campo.value);
+      const pino = pinos().filter(p => nomesDe(p).some(n => limpa(n) === termo)).pop();
       const reg = pino.dataset.reg && caixa.querySelector(`.filtro-reg input[value="${pino.dataset.reg}"]`);
       if (reg && !reg.checked) { reg.checked = true; reg.dispatchEvent(new Event("change")); }
       const verdes = caixa.querySelector(".ver-verdes input");

@@ -107,6 +107,8 @@ def carregar():
         """(chave do site, aproximada?, IBGE) ou (None, ..)."""
         n0 = norm(sem_sufixo(nome)[0])
         for n in (norm(nome), n0):
+            if relatorios.movel(n):          # site móvel (COW): vale a cidade da planilha, não o pino do Google
+                break
             if n in codigos:
                 return codigos[n], False, None
             if ebt.get(n) in codigos:
@@ -131,7 +133,7 @@ def carregar():
         s = sites[chave]
         if aprox:
             aprox_ibge[chave] = ibge
-            s.setdefault("nome_aprox", nome)
+            s.setdefault("nome_aprox", relatorios.nome_ebt(nome))
             s["ibge"] = ibge
         if campo == "info":
             s.setdefault("info", valor)
@@ -202,7 +204,10 @@ def faixa(texto):
 
 def gravar():
     r = carregar()
-    for d in r["sites"].values():
+    coord = relatorios.coordenadas()
+    for chave, d in r["sites"].items():
+        if coord.get(chave, {}).get("nome_ebt"):
+            d["nome"] = relatorios.nome_ebt(coord[chave]["nome_ebt"])
         f = [x for x in map(faixa, (b["autonomia"] for b in d["baterias"])) if x is not None]
         d["aut"] = FAIXAS[min(f)][0] if f else None
     SAIDA.write_text(json.dumps(r["sites"], ensure_ascii=False, indent=1))
