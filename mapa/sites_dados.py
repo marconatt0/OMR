@@ -166,7 +166,7 @@ def carregar():
 
     for i, (nome, unidade, r) in enumerate(base):
         pôr("bateria", nome, "info", g(r, ("tecnologia", "TECNOLOGIA / SERVIÇOS"), ("estrutura", "ESTRUTURA"), ("gpon", "GPON"),
-                                    ("monosite", "MONOSITE"), ("tipo", "SITE / CENTRAL")), unidade)
+                                    ("monosite", "MONOSITE"), ("tipo", "SITE / CENTRAL"), ("cidade", "UF-Município")), unidade)
         bat = g(r, ("autonomia", "AUTONOMIA ESTIMADA"), ("fabricante", "FABRICANTE"), ("modelo", "MODELO"), ("fabricacao", "DATA DE FABRICAÇÃO"),
                 ("ah", "CAPACIDADE DAS BATERIAS (Ah)"), ("tensao", "TENSÃO DAS BATERIAS\n (Chumbo 2v/12v) / (Litio 48v)"),
                 ("bancos", "QTD DE BANCOS DE BATERIAS"), ("consumo", "CONSUMO SITE ATUAL"), ("idade", "IDADE DA BATERIA (ANOS)"),
@@ -227,9 +227,20 @@ def faixa(texto):
 def gravar():
     r = carregar()
     coord = relatorios.coordenadas()
+    nomes_ibge = {v["codigo"]: v["cidade"] for v in relatorios.regioes_ibge().values()}
+    por_chave = {norm(v["cidade"]): v["cidade"] for v in relatorios.regioes_ibge().values()}
     for chave, d in r["sites"].items():
         if coord.get(chave, {}).get("nome_ebt"):
             d["nome"] = relatorios.nome_ebt(coord[chave]["nome_ebt"])
+        # cidade e regional de cada site, para os relatórios (pino do Google: a cidade do pino; sem pino: a da planilha)
+        if not d.get("cow"):
+            if chave.startswith("~"):
+                d["cidade"] = nomes_ibge.get(d.get("ibge"))
+                d["reg"] = (relatorios.regionais.dados() or {"cidades": {}})["cidades"].get(d.get("ibge")) or ""
+            else:
+                # pino fora do polígono do RS (beira de lagoa/mar) fica sem cidade: vale a da planilha, com o nome do IBGE
+                d["cidade"] = coord.get(chave, {}).get("cidade_ibge") or por_chave.get(norm((d.get("info") or {}).get("cidade")))
+                d["reg"] = relatorios.regionais.do_site(chave)
         f = [x for x in map(faixa, (b["autonomia"] for b in d["baterias"])) if x is not None]
         d["aut"] = FAIXAS[min(f)][0] if f else None
     SAIDA.write_text(json.dumps(r["sites"], ensure_ascii=False, indent=1))

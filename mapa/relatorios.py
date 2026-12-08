@@ -368,6 +368,101 @@ def filtro_equip():
             '<details class="filtro-eq filtro-aut"><summary>Autonomia do site</summary>' + aut + "</details>")
 
 
+def relatorio_html():
+    """Container de relatórios sob o mapa (autonomia dos sites por regional e por cidade). Lê o mesmo JSON das fichas."""
+    nomes = json.dumps({s: n for s, (n, _) in regionais.REGIONAIS.items()}, ensure_ascii=False)
+    return ('<section class="cartao relatorio" id="relatorio"><h2>Relatórios · Autonomia dos sites</h2>'
+            '<p class="nota">Cinco ideias de relatório, só para escolher o que fica. Valem para todos os sites com bateria informada '
+            '(os móveis/COW ficam de fora) e não mudam com os filtros do mapa. A faixa de cada site é a pior entre as baterias dele.</p>'
+            '<div id="rel-corpo"></div>'
+            f'<script type="application/json" id="regionais-nomes">{nomes}</script></section>')
+
+
+RELATORIO_JS = """
+(() => {
+  const corpo = document.getElementById("rel-corpo"), fonte = document.getElementById("fichas-sites");
+  if (!corpo || !fonte) return;
+  const D = JSON.parse(fonte.textContent), REG = JSON.parse(document.getElementById("regionais-nomes").textContent);
+  const F = [["sem", "Sem autonomia", "#7A1510"], ["lt1", "< 1h", "#B51F14"], ["1-2", "1 a 2h", "#E0541B"], ["2-3", "2 a 3h", "#E0A100"],
+             ["3-4", "3 a 4h", "#A8B93A"], ["4-8", "4 a 8h", "#3F9A4D"], ["gt8", "> 8h", "#1E6B3A"]];
+  const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+  const todos = Object.entries(D).filter(([, d]) => !d.cow);
+  const sites = todos.filter(([, d]) => d.aut).map(([k, d]) => ({
+    nome: d.nome_aprox || d.nome || k, cid: d.cidade || "(sem cidade)", reg: d.reg || "", aut: d.aut,
+    gmg: d.geradores.length > 0 || d.baterias.some(b => b.gmg === "SIM"),
+    idade: Math.max(-1, ...d.baterias.map(b => (b.idade === null || b.idade === undefined || isNaN(+b.idade)) ? -1 : +b.idade))}));
+  const contar = lista => { const c = Object.fromEntries(F.map(([k]) => [k, 0])); lista.forEach(s => c[s.aut]++); return c; };
+  const abaixo = (c, n) => F.slice(0, n).reduce((a, [k]) => a + c[k], 0);          // n faixas piores: 2 = <1h, 3 = <2h, 5 = <4h
+  const barra = (c, total) => `<span class="rel-barra" role="img" aria-label="${F.map(([k, r]) => r + ": " + c[k]).join(", ")}">`
+    + F.filter(([k]) => c[k]).map(([k, r, cor]) => `<i style="flex:${c[k]};background:${cor}" title="${r}: ${c[k]} (${pct(c[k], total)}%)"></i>`).join("") + "</span>";
+  const legenda = `<div class="rel-leg">${F.map(([, r, cor]) => `<span><i style="background:${cor}"></i>${r}</span>`).join("")}</div>`;
+  const bloco = (n, titulo, dica, html) => `<div class="rel-bloco"><h3><span class="ideia">Ideia ${n}</span>${titulo}</h3><p class="nota">${dica}</p>${html}</div>`;
+  const tile = (v, r, s) => `<div class="rel-tile"><b>${v}</b><span>${r}</span><small>${s}</small></div>`;
+
+  // resumo
+  const tot = contar(sites), n = sites.length, sem = todos.length - n;
+  let html = `<div class="rel-tiles">${tile(n.toLocaleString("pt-BR"), "sites com bateria informada", sem + " sem informação de bateria")}`
+    + tile(tot.sem, "sem autonomia", pct(tot.sem, n) + "% dos sites") + tile(abaixo(tot, 3), "com menos de 2h", pct(abaixo(tot, 3), n) + "% dos sites")
+    + tile(abaixo(tot, 5), "com menos de 4h", pct(abaixo(tot, 5), n) + "% dos sites") + tile(tot.gt8, "com mais de 8h", pct(tot.gt8, n) + "% dos sites") + "</div>" + legenda;
+
+  // 1: por regional
+  const porReg = Object.keys(REG).map(s => { const l = sites.filter(x => x.reg === s); return [s, l.length, contar(l)]; })
+    .filter(r => r[1]).sort((a, b) => pct(abaixo(b[2], 5), b[1]) - pct(abaixo(a[2], 5), a[1]));
+  const barras = porReg.map(([s, q, c]) => `<div class="rel-linha"><span class="rel-rot" title="${esc(REG[s])}"><b>${s}</b> ${esc(REG[s])} <small>(${q})</small></span>${barra(c, q)}<span class="rel-num">${pct(abaixo(c, 5), q)}% &lt; 4h</span></div>`).join("");
+  const colA = bloco(1, "Por regional", "Cada barra é 100% dos sites da regional, da pior faixa (vermelho) para a melhor (verde). Ordenado pela parte abaixo de 4h.", barras);
+
+  // 2: cidades mais críticas (menos de 2h)
+  const cidades = {};
+  sites.forEach(s => (cidades[s.cid] ||= []).push(s));
+  const crit = Object.entries(cidades).map(([c, l]) => [c, l, contar(l)]).filter(r => abaixo(r[2], 3))
+    .sort((a, b) => abaixo(b[2], 3) - abaixo(a[2], 3) || pct(abaixo(b[2], 3), b[1].length) - pct(abaixo(a[2], 3), a[1].length)).slice(0, 15);
+  const colB = bloco(2, "Cidades mais críticas", "As 15 cidades com mais sites abaixo de 2h (inclui sem autonomia). Mostra quantos sites são e a parte da cidade que isso representa.",
+    crit.map(([c, l, k]) => `<div class="rel-linha"><span class="rel-rot"><b>${esc(c)}</b> <small>${l[0].reg} · ${l.length} sites</small></span>${barra(k, l.length)}<span class="rel-num">${abaixo(k, 3)} (${pct(abaixo(k, 3), l.length)}%)</span></div>`).join(""));
+
+  // 3: tabela por cidade (ordenável e com busca)
+  const linhas = Object.entries(cidades).map(([c, l]) => { const k = contar(l); return {c, reg: l[0].reg, q: l.length, ...k, p4: pct(abaixo(k, 5), l.length)}; });
+  const colunas = [["c", "Cidade"], ["reg", "Reg."], ["q", "Sites"], ...F.map(([k, r]) => [k, r]), ["p4", "% < 4h"]];
+  let ordem = ["p4", -1], busca = "", regSel = "";
+  const tabela = `<div class="rel-filtros"><input type="search" id="rel-busca" placeholder="Filtrar cidade" aria-label="Filtrar cidade"><select id="rel-reg" aria-label="Regional"><option value="">Todas as regionais</option>${Object.keys(REG).map(s => `<option>${s}</option>`).join("")}</select><span class="nota" id="rel-cont"></span></div>`
+    + `<div class="rel-rolar"><table class="rel-tab"><thead><tr>${colunas.map(([k, r]) => `<th><button type="button" data-ord="${k}">${r}</button></th>`).join("")}</tr></thead><tbody id="rel-tbody"></tbody></table></div>`;
+  const colC = bloco(3, "Tabela por cidade", "Todas as cidades, com busca e filtro de regional. Clique no título de uma coluna para ordenar.", tabela);
+
+  // 4: críticos sem gerador
+  const semGmg = sites.filter(s => ["sem", "lt1", "1-2"].includes(s.aut) && !s.gmg)
+    .sort((a, b) => F.findIndex(f => f[0] === a.aut) - F.findIndex(f => f[0] === b.aut) || b.idade - a.idade);
+  const rot = k => F.find(f => f[0] === k);
+  const colD = bloco(4, "Prioridade: menos de 2h e sem gerador", `${semGmg.length} sites com menos de 2h de autonomia e sem GMG, do pior para o melhor (e da bateria mais velha). Clique no nome para ir ao pino no mapa.`,
+    `<div class="rel-rolar rel-alto"><table class="rel-tab"><thead><tr><th>Site</th><th>Cidade</th><th>Reg.</th><th>Autonomia</th><th>Bateria</th></tr></thead><tbody>`
+    + semGmg.slice(0, 60).map(s => `<tr><td><a href="#" data-ir-mapa="${esc(s.nome)}">${esc(s.nome)}</a></td><td>${esc(s.cid)}</td><td>${s.reg}</td><td><i class="rel-pt" style="background:${rot(s.aut)[2]}"></i>${rot(s.aut)[1]}</td><td>${s.idade < 0 ? "?" : s.idade + " anos"}</td></tr>`).join("")
+    + `</tbody></table></div>` + (semGmg.length > 60 ? `<p class="nota">Mostrando 60 de ${semGmg.length}.</p>` : ""));
+
+  // 5: idade da bateria x autonomia
+  const idades = [["0 a 2 anos", s => s.idade >= 0 && s.idade <= 2], ["3 a 5 anos", s => s.idade >= 3 && s.idade <= 5], ["6 a 8 anos", s => s.idade >= 6 && s.idade <= 8],
+                  ["9 anos ou mais", s => s.idade >= 9], ["Idade não informada", s => s.idade < 0]];
+  const maior = Math.max(1, ...idades.flatMap(([, f]) => F.map(([k]) => sites.filter(s => f(s) && s.aut === k).length)));
+  const colE = bloco(5, "Idade da bateria × autonomia", "Quantos sites há em cada cruzamento. Mais escuro = mais sites. Mostra se a autonomia ruim vem de bateria velha.",
+    `<div class="rel-rolar"><table class="rel-tab rel-calor"><thead><tr><th>Bateria</th>${F.map(([, r]) => `<th>${r}</th>`).join("")}</tr></thead><tbody>`
+    + idades.map(([r, f]) => `<tr><th>${r}</th>${F.map(([k]) => { const q = sites.filter(s => f(s) && s.aut === k).length; return `<td style="background:rgba(218,41,28,${(q / maior * .55).toFixed(2)})">${q || ""}</td>`; }).join("")}</tr>`).join("")
+    + `</tbody></table></div>`);
+
+  corpo.innerHTML = html + `<div class="rel-grade">${colA}${colB}</div>${colC}<div class="rel-grade">${colD}${colE}</div>`;
+
+  function tabelar() {
+    const l = linhas.filter(x => (!regSel || x.reg === regSel) && x.c.toLowerCase().includes(busca))
+      .sort((a, b) => (typeof a[ordem[0]] === "string" ? a[ordem[0]].localeCompare(b[ordem[0]], "pt-BR") : a[ordem[0]] - b[ordem[0]]) * ordem[1]);
+    document.getElementById("rel-tbody").innerHTML = l.map(x => `<tr><td>${esc(x.c)}</td><td>${x.reg}</td><td>${x.q}</td>${F.map(([k]) => `<td>${x[k] || ""}</td>`).join("")}<td><b>${x.p4}%</b></td></tr>`).join("");
+    document.getElementById("rel-cont").textContent = l.length + " cidades";
+  }
+  document.getElementById("rel-busca").addEventListener("input", e => { busca = e.target.value.trim().toLowerCase(); tabelar(); });
+  document.getElementById("rel-reg").addEventListener("change", e => { regSel = e.target.value; tabelar(); });
+  document.querySelectorAll("[data-ord]").forEach(b => b.addEventListener("click", () => {
+    ordem = [b.dataset.ord, ordem[0] === b.dataset.ord ? -ordem[1] : (b.dataset.ord === "c" || b.dataset.ord === "reg" ? 1 : -1)]; tabelar();
+  }));
+  tabelar();
+})();
+"""
+
 FILTRO_JS = """
 (() => {
   const dados = document.getElementById("fichas-sites");
@@ -592,6 +687,25 @@ h2{margin:0 0 12px;font-size:15px}
 #ficha dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px;padding:8px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo)}
 #ficha dt{color:var(--text-secondary)}#ficha dd{margin:0;font-variant-numeric:tabular-nums}
 #ficha .aviso{margin:0;color:var(--text-secondary)}#ficha .fechar{position:absolute;top:8px;right:10px;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--text-secondary)}
+.relatorio{margin-top:16px}.relatorio h2{font-size:18px}
+.rel-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0 8px}
+.rel-tile{border:1px solid var(--linha);border-radius:10px;padding:10px 12px;background:var(--fundo);display:flex;flex-direction:column}
+.rel-tile b{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums}.rel-tile span{font-size:13px}.rel-tile small{font-size:12px;color:var(--text-secondary)}
+.rel-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text-secondary);margin:6px 0 4px}.rel-leg i,.rel-pt{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.rel-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px;margin-top:16px}.rel-bloco{margin-top:16px;min-width:0}.rel-grade .rel-bloco{margin-top:0}
+.rel-bloco h3{margin:0 0 2px;font-size:15px}.ideia{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:999px;background:var(--text-primary);color:var(--surface-1);font-size:11px;font-weight:600;vertical-align:1px}
+.rel-linha{display:grid;grid-template-columns:minmax(120px,36%) 1fr 78px;align-items:center;gap:8px;padding:3px 0;font-size:13px}
+.rel-rot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rel-rot small{color:var(--text-secondary)}.rel-num{text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary);font-size:12px;white-space:nowrap}
+.rel-barra{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--trilho)}.rel-barra i{display:block;min-width:2px}
+.rel-filtros{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.rel-filtros input,.rel-filtros select{font:inherit;font-size:14px;padding:5px 9px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--text-primary)}
+.rel-rolar{overflow:auto;max-height:420px;border:1px solid var(--linha);border-radius:8px}.rel-alto{max-height:360px}
+.rel-tab{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.rel-tab th,.rel-tab td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--linha);white-space:nowrap}.rel-tab th:first-child,.rel-tab td:first-child{text-align:left}
+.rel-tab thead th{position:sticky;top:0;background:var(--surface-1);font-weight:600;z-index:1}
+.rel-tab th button{font:inherit;font-weight:600;border:0;background:none;color:inherit;cursor:pointer;padding:0}.rel-tab th button:hover{text-decoration:underline}
+.rel-tab a{color:var(--text-primary)}.rel-tab:not(.rel-calor) th:nth-child(2),.rel-tab:not(.rel-calor) td:nth-child(2),.rel-tab:not(.rel-calor) th:nth-child(3),.rel-tab:not(.rel-calor) td:nth-child(3){text-align:left}
+.rel-calor td{text-align:center}.rel-calor tbody th{text-align:left;font-weight:500}
 .mapa .pin.fora{display:none}
 .moveis{position:absolute;left:8px;bottom:8px;max-width:210px;font-size:12px;background:var(--surface-1);border:1px solid var(--linha);border-radius:8px;padding:5px 8px;opacity:.95}
 .moveis summary{font-weight:600;color:var(--text-secondary)}.moveis summary b{color:var(--text-primary);font-variant-numeric:tabular-nums}
