@@ -372,8 +372,8 @@ def relatorio_html():
     """Container de relatórios sob o mapa (autonomia dos sites por regional e por cidade). Lê o mesmo JSON das fichas."""
     nomes = json.dumps({s: n for s, (n, _) in regionais.REGIONAIS.items()}, ensure_ascii=False)
     return ('<section class="cartao relatorio" id="relatorio"><h2>Relatórios · Autonomia dos sites</h2>'
-            '<p class="nota">Cinco ideias de relatório, só para escolher o que fica. Valem para todos os sites com bateria informada '
-            '(os móveis/COW ficam de fora) e não mudam com os filtros do mapa. A faixa de cada site é a pior entre as baterias dele.</p>'
+            '<p class="nota">Valem para todos os sites com bateria informada (os móveis/COW ficam de fora) e não mudam com os filtros do mapa. '
+            'A faixa de cada site é a pior entre as baterias dele.</p>'
             '<div id="rel-corpo"></div>'
             f'<script type="application/json" id="regionais-nomes">{nomes}</script></section>')
 
@@ -397,7 +397,7 @@ RELATORIO_JS = """
   const barra = (c, total) => `<span class="rel-barra" role="img" aria-label="${F.map(([k, r]) => r + ": " + c[k]).join(", ")}">`
     + F.filter(([k]) => c[k]).map(([k, r, cor]) => `<i style="flex:${c[k]};background:${cor}" title="${r}: ${c[k]} (${pct(c[k], total)}%)"></i>`).join("") + "</span>";
   const legenda = `<div class="rel-leg">${F.map(([, r, cor]) => `<span><i style="background:${cor}"></i>${r}</span>`).join("")}</div>`;
-  const bloco = (n, titulo, dica, html) => `<div class="rel-bloco"><h3><span class="ideia">Ideia ${n}</span>${titulo}</h3><p class="nota">${dica}</p>${html}</div>`;
+  const bloco = (n, titulo, dica, html) => `<div class="rel-bloco"><h3>${titulo}</h3><p class="nota">${dica}</p>${html}</div>`;
   const tile = (v, r, s) => `<div class="rel-tile"><b>${v}</b><span>${r}</span><small>${s}</small></div>`;
 
   // resumo
