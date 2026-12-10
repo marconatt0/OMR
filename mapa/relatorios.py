@@ -362,7 +362,7 @@ def filtro_equip():
     caixa = lambda atr, v, r: f'<label><input type="checkbox" data-{atr}="{v}"><span>{r}</span></label>'
     equip = "".join(caixa("eq", v, r) for v, r in (("gmg", "GMG"), ("bat", "Bateria"), ("arcon", "Arcon (ar-condicionado)"), ("ups", "UPS")))
     aut = "".join(caixa("aut", v, r) for v, r in (("sem", "Sem autonomia"), ("lt1", "&lt; 1h"), ("1-2", "Entre 1 e 2h"), ("2-3", "Entre 2 e 3h"),
-                                                  ("3-4", "Entre 3 e 4h"), ("4-8", "Entre 4 e 8h"), ("gt8", "&gt; 8h")))
+                                                  ("3-4", "Entre 3 e 4h"), ("4-5", "Entre 4 e 5h"), ("5-6", "Entre 5 e 6h"), ("6-7", "Entre 6 e 7h"), ("7-8", "Entre 7 e 8h"), ("gt8", "&gt; 8h")))
     return ('<fieldset class="filtro-eq"><legend>Sites que têm</legend>' + equip +
             '<p class="filtro-nota" id="filtro-cont"></p></fieldset>'
             '<details class="filtro-eq filtro-aut"><summary>Autonomia do site</summary>' + aut + "</details>")
@@ -384,7 +384,8 @@ RELATORIO_JS = """
   if (!corpo || !fonte) return;
   const D = JSON.parse(fonte.textContent), REG = JSON.parse(document.getElementById("regionais-nomes").textContent);
   const F = [["sem", "Sem autonomia", "#7A1510"], ["lt1", "< 1h", "#B51F14"], ["1-2", "1 a 2h", "#E0541B"], ["2-3", "2 a 3h", "#E0A100"],
-             ["3-4", "3 a 4h", "#A8B93A"], ["4-8", "4 a 8h", "#3F9A4D"], ["gt8", "> 8h", "#1E6B3A"]];
+             ["3-4", "3 a 4h", "#A8B93A"], ["4-5", "4 a 5h", "#7DB544"], ["5-6", "5 a 6h", "#52A64B"], ["6-7", "6 a 7h", "#34964F"],
+             ["7-8", "7 a 8h", "#1F8050"], ["gt8", "> 8h", "#14603A"]];
   const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
   const todos = Object.entries(D).filter(([, d]) => !d.cow);
@@ -437,16 +438,7 @@ RELATORIO_JS = """
     + semGmg.slice(0, 60).map(s => `<tr><td><a href="#" data-ir-mapa="${esc(s.nome)}">${esc(s.nome)}</a></td><td>${esc(s.cid)}</td><td>${s.reg}</td><td><i class="rel-pt" style="background:${rot(s.aut)[2]}"></i>${rot(s.aut)[1]}</td><td>${s.idade < 0 ? "?" : s.idade + " anos"}</td></tr>`).join("")
     + `</tbody></table></div>` + (semGmg.length > 60 ? `<p class="nota">Mostrando 60 de ${semGmg.length}.</p>` : ""));
 
-  // 5: idade da bateria x autonomia
-  const idades = [["0 a 2 anos", s => s.idade >= 0 && s.idade <= 2], ["3 a 5 anos", s => s.idade >= 3 && s.idade <= 5], ["6 a 8 anos", s => s.idade >= 6 && s.idade <= 8],
-                  ["9 anos ou mais", s => s.idade >= 9], ["Idade não informada", s => s.idade < 0]];
-  const maior = Math.max(1, ...idades.flatMap(([, f]) => F.map(([k]) => sites.filter(s => f(s) && s.aut === k).length)));
-  const colE = bloco(5, "Idade da bateria × autonomia", "Quantos sites há em cada cruzamento. Mais escuro = mais sites. Mostra se a autonomia ruim vem de bateria velha.",
-    `<div class="rel-rolar"><table class="rel-tab rel-calor"><thead><tr><th>Bateria</th>${F.map(([, r]) => `<th>${r}</th>`).join("")}</tr></thead><tbody>`
-    + idades.map(([r, f]) => `<tr><th>${r}</th>${F.map(([k]) => { const q = sites.filter(s => f(s) && s.aut === k).length; return `<td style="background:rgba(218,41,28,${(q / maior * .55).toFixed(2)})">${q || ""}</td>`; }).join("")}</tr>`).join("")
-    + `</tbody></table></div>`);
-
-  corpo.innerHTML = html + `<div class="rel-grade">${colA}${colB}</div>${colC}<div class="rel-grade">${colD}${colE}</div>`;
+  corpo.innerHTML = html + `<div class="rel-grade">${colA}${colB}</div>${colC}${colD}`;
 
   function tabelar() {
     const l = linhas.filter(x => (!regSel || x.reg === regSel) && x.c.toLowerCase().includes(busca))
@@ -704,8 +696,7 @@ h2{margin:0 0 12px;font-size:15px}
 .rel-tab th,.rel-tab td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--linha);white-space:nowrap}.rel-tab th:first-child,.rel-tab td:first-child{text-align:left}
 .rel-tab thead th{position:sticky;top:0;background:var(--surface-1);font-weight:600;z-index:1}
 .rel-tab th button{font:inherit;font-weight:600;border:0;background:none;color:inherit;cursor:pointer;padding:0}.rel-tab th button:hover{text-decoration:underline}
-.rel-tab a{color:var(--text-primary)}.rel-tab:not(.rel-calor) th:nth-child(2),.rel-tab:not(.rel-calor) td:nth-child(2),.rel-tab:not(.rel-calor) th:nth-child(3),.rel-tab:not(.rel-calor) td:nth-child(3){text-align:left}
-.rel-calor td{text-align:center}.rel-calor tbody th{text-align:left;font-weight:500}
+.rel-tab a{color:var(--text-primary)}.rel-tab th:nth-child(2),.rel-tab td:nth-child(2),.rel-tab th:nth-child(3),.rel-tab td:nth-child(3){text-align:left}
 .mapa .pin.fora{display:none}
 .moveis{position:absolute;left:8px;bottom:8px;max-width:210px;font-size:12px;background:var(--surface-1);border:1px solid var(--linha);border-radius:8px;padding:5px 8px;opacity:.95}
 .moveis summary{font-weight:600;color:var(--text-secondary)}.moveis summary b{color:var(--text-primary);font-variant-numeric:tabular-nums}

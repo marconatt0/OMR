@@ -216,7 +216,7 @@ def carregar():
 
 # faixa de autonomia do site (a pior entre as baterias), na ordem do pior para o melhor
 FAIXAS = [("sem", ("SEM AUTONOMIA", "SEM BATERIAS")), ("lt1", ("<1H",)), ("1-2", ("1 E 2H",)), ("2-3", ("2 E 3H",)),
-          ("3-4", ("3 E 4H",)), ("4-8", ("4 E 5H", "5 E 6H", "6 E 7H", "7 E 8H", "≥ 4H")), ("gt8", ("≥ 8H",))]
+          ("3-4", ("3 E 4H",)), ("4-5", ("4 E 5H",)), ("5-6", ("5 E 6H",)), ("6-7", ("6 E 7H",)), ("7-8", ("7 E 8H",)), ("gt8", ("≥ 8H",))]
 
 
 def faixa(texto):
