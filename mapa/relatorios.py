@@ -438,16 +438,41 @@ RELATORIO_JS = """
     + semGmg.slice(0, 60).map(s => `<tr><td><a href="#" data-ir-mapa="${esc(s.nome)}">${esc(s.nome)}</a></td><td>${esc(s.cid)}</td><td>${s.reg}</td><td><i class="rel-pt" style="background:${rot(s.aut)[2]}"></i>${rot(s.aut)[1]}</td><td>${s.idade < 0 ? "?" : s.idade + " anos"}</td></tr>`).join("")
     + `</tbody></table></div>` + (semGmg.length > 60 ? `<p class="nota">Mostrando 60 de ${semGmg.length}.</p>` : ""));
 
-  // 5: mapa de calor regional x faixa (cor da faixa, mais forte quanto maior a parte dos sites da regional)
-  const alfa = v => v ? (0.15 + 0.85 * Math.min(1, v / 0.5)).toFixed(2) : 0;
   const calor = porReg.map(([s, q, c]) => ({s, q, c, p4: pct(abaixo(c, 5), q)}));
-  const heat = `<div class="rel-rolar"><table class="rel-tab rel-calor"><thead><tr><th>Regional</th><th>Sites</th>${F.map(([, r]) => `<th>${r}</th>`).join("")}<th>% &lt; 4h</th></tr></thead><tbody>`
-    + calor.map(x => `<tr><td><b>${x.s}</b> ${esc(REG[x.s])}</td><td>${x.q}</td>${F.map(([k, , cor]) => { const v = x.c[k] / x.q;
-        return `<td style="background:color-mix(in srgb, ${cor} ${Math.round(alfa(v) * 100)}%, transparent)" title="${x.c[k]} sites"><span>${x.c[k] ? pct(x.c[k], x.q) + "%" : ""}</span></td>`; }).join("")}<td><b>${x.p4}%</b></td></tr>`).join("")
-    + `</tbody></table></div>`;
-  const colE = bloco(5, "Mapa de calor das regionais", "Cada linha soma 100% dos sites da regional. Quanto mais forte a cor, maior a parte dos sites naquela faixa. As regionais com menor autonomia ficam no topo.", heat);
+  // 5: mapa de calor no próprio mapa: botão "Calor de autonomia" pinta cada cidade pela parte dos sites abaixo de 4h
+  const PARADAS = [[0, [251, 243, 213]], [.25, [240, 178, 80]], [.5, [224, 84, 27]], [.75, [181, 31, 20]], [1, [122, 21, 16]]];
+  const corCalor = v => {                                      // 0% = claro ... 60% ou mais = vinho
+    const t = Math.min(1, v / 0.6); let i = 1; while (i < PARADAS.length - 1 && t > PARADAS[i][0]) i++;
+    const [t0, c0] = PARADAS[i - 1], [t1, c1] = PARADAS[i], u = (t - t0) / (t1 - t0);
+    return "rgb(" + c0.map((x, j) => Math.round(x + (c1[j] - x) * u)).join(",") + ")";
+  };
+  const calorCidade = Object.fromEntries(Object.entries(cidades).map(([c, l]) => { const q = abaixo(contar(l), 5); return [c, {q: l.length, n: q, v: q / l.length}]; }));
+  const grupoChao = document.querySelector(".chao-botoes");
+  if (grupoChao) {
+    const cartao = grupoChao.closest(".cartao"), chave = "religa_chao_" + location.pathname;
+    const botao = document.createElement("button");
+    botao.type = "button"; botao.dataset.chao = "calor"; botao.setAttribute("aria-pressed", "false"); botao.textContent = "Calor de autonomia";
+    grupoChao.appendChild(botao);
+    const leg = document.createElement("div");
+    leg.className = "calor-leg";
+    leg.innerHTML = `<span>0%</span><i style="background:linear-gradient(90deg,${[0, .15, .3, .45, .6].map(v => corCalor(v)).join(",")})"></i><span>60% ou mais dos sites da cidade com menos de 4h · cinza = sem site com bateria</span>`;
+    grupoChao.after(leg);
+    const caminhos = [...cartao.querySelectorAll(".cidades path")];
+    const calorLigado = on => {
+      cartao.classList.toggle("chao-calor", on);
+      caminhos.forEach(p => {
+        if (p.dataset.dica0 === undefined) p.dataset.dica0 = p.dataset.dica;
+        const c = calorCidade[p.dataset.dica0.split(" · ")[0]];
+        p.style.fill = on ? (c ? corCalor(c.v) : "#E4E3DD") : "";
+        p.dataset.dica = on && c ? p.dataset.dica0.replace(/ · \d+ chamados?/, "") + ` · ${c.n} de ${c.q} sites com menos de 4h (${pct(c.n, c.q)}%)` : p.dataset.dica0;
+      });
+    };
+    grupoChao.addEventListener("click", e => { const b = e.target.closest("[data-chao]"); if (b) calorLigado(b.dataset.chao === "calor"); });
+    let salvo = null; try { salvo = localStorage.getItem(chave); } catch (e) {}
+    if (salvo === "calor") { grupoChao.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === botao))); calorLigado(true); }
+  }
 
-  corpo.innerHTML = `<div class="rel-acoes"><button type="button" id="rel-baixar">Baixar gráficos (PNG)</button></div>` + html + `<div class="rel-grade">${colA}${colB}</div>${colE}${colC}${colD}`;
+  corpo.innerHTML = `<div class="rel-acoes"><button type="button" id="rel-baixar">Baixar gráficos (PNG)</button></div>` + html + `<div class="rel-grade">${colA}${colB}</div>${colC}${colD}`;
 
   // baixar: monta um SVG com os 3 gráficos (regional, mapa de calor, cidades críticas) e converte em PNG
   document.getElementById("rel-baixar").addEventListener("click", () => {
@@ -462,18 +487,27 @@ RELATORIO_JS = """
     // 1 por regional
     y += 34; o += txt(20, y, "Por regional (% dos sites em cada faixa)", 15, 'font-weight="bold"');
     porReg.forEach(([s, q, c]) => { y += 28; o += txt(20, y - 4, `${s} ${REG[s]} (${q})`, 12) + barraSvg(c, q, y - 16) + txt(L + BW + 10, y - 3, pct(abaixo(c, 5), q) + "% < 4h", 12); });
-    // 2 mapa de calor
-    y += 38; o += txt(20, y, "Mapa de calor das regionais", 15, 'font-weight="bold"');
-    const cw = 62, x0 = 20 + 190; y += 14;
-    F.forEach(([, r], i) => { o += txt(x0 + i * cw + cw / 2, y + 10, r.replace("Sem autonomia", "Sem aut."), 10, 'text-anchor="middle"'); });
-    o += txt(x0 + F.length * cw + cw / 2, y + 10, "% < 4h", 10, 'text-anchor="middle" font-weight="bold"'); y += 16;
-    calor.forEach(x => {
-      o += txt(20, y + 15, `${x.s} ${REG[x.s]}`, 12);
-      F.forEach(([k, , cor], i) => { const v = x.c[k] / x.q;
-        o += `<rect x="${x0 + i * cw}" y="${y}" width="${cw - 2}" height="22" fill="#f1f1f1"/><rect x="${x0 + i * cw}" y="${y}" width="${cw - 2}" height="22" fill="${cor}" fill-opacity="${alfa(v)}"/>`
-          + (x.c[k] ? txt(x0 + i * cw + cw / 2 - 1, y + 15, pct(x.c[k], x.q) + "%", 11, 'text-anchor="middle"') : ""); });
-      o += txt(x0 + F.length * cw + cw / 2, y + 15, x.p4 + "%", 12, 'text-anchor="middle" font-weight="bold"'); y += 25;
-    });
+    // 2 mapa de calor: o mesmo mapa da página, pintado por cidade, com o ranking das regionais ao lado
+    y += 38; o += txt(20, y, "Mapa de calor da autonomia (% dos sites da cidade com menos de 4h)", 15, 'font-weight="bold"');
+    const svgMapa = document.querySelector("svg.mapa");
+    if (svgMapa) {
+      const [, , vw, vh] = (svgMapa.dataset.inteiro || "0 0 900 881").split(" ").map(Number), mw = 520, mh = Math.round(mw * vh / vw);
+      let m = "";
+      svgMapa.querySelectorAll(".cidades path").forEach(p => {
+        const c = calorCidade[(p.dataset.dica0 ?? p.dataset.dica).split(" · ")[0]];
+        m += `<path d="${p.getAttribute("d")}" fill="${c ? corCalor(c.v) : "#E4E3DD"}" stroke="#fff" stroke-width=".4"/>`;
+      });
+      const div = svgMapa.querySelector(".divisas");
+      if (div) m += `<path d="${div.getAttribute("d")}" fill="none" stroke="#444" stroke-width="1.4" stroke-linecap="round"/>`;
+      svgMapa.querySelectorAll(".siglas text").forEach(t => { m += `<text x="${t.getAttribute("x")}" y="${t.getAttribute("y")}" font-size="22" font-weight="bold" ${fonte} text-anchor="middle" fill="#222" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(t.textContent)}</text>`; });
+      o += `<svg x="20" y="${y + 10}" width="${mw}" height="${mh}" viewBox="0 0 ${vw} ${vh}">${m}</svg>`;
+      let yr = y + 40;
+      o += txt(580, yr, "Regionais com menor autonomia (% dos sites com menos de 4h)", 13, 'font-weight="bold"');
+      calor.forEach(x => { yr += 32; o += `<rect x="580" y="${yr - 18}" width="26" height="22" fill="${corCalor(x.p4 / 100)}"/>` + txt(616, yr - 2, `${x.s} ${REG[x.s]}`, 13) + txt(900, yr - 2, x.p4 + "%", 13, 'font-weight="bold" text-anchor="end"'); });
+      for (let i = 0; i <= 20; i++) o += `<rect x="${580 + i * 15}" y="${yr + 30}" width="15" height="12" fill="${corCalor(i / 20 * 0.6)}"/>`;
+      o += txt(580, yr + 58, "0%", 11) + txt(895, yr + 58, "60%+", 11, 'text-anchor="end"');
+      y += mh + 30;
+    }
     // 3 cidades críticas
     y += 22; o += txt(20, y, "Cidades mais críticas (sites com menos de 2h)", 15, 'font-weight="bold"');
     crit.forEach(([c, l, k]) => { y += 28; o += txt(20, y - 4, `${c} · ${l[0].reg} · ${l.length} sites`, 12) + barraSvg(k, l.length, y - 16) + txt(L + BW + 10, y - 3, `${abaixo(k, 3)} (${pct(abaixo(k, 3), l.length)}%)`, 12); });
@@ -733,7 +767,7 @@ h2{margin:0 0 12px;font-size:15px}
 .rel-tile b{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums}.rel-tile span{font-size:13px}.rel-tile small{font-size:12px;color:var(--text-secondary)}
 .rel-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text-secondary);margin:6px 0 4px}.rel-leg i,.rel-pt{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .rel-acoes{display:flex;justify-content:flex-end}.rel-acoes button{font:inherit;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid var(--border,#ccc);background:var(--surface-1,#fff);cursor:pointer}.rel-acoes button:hover{border-color:#DA291C;color:#DA291C}
-.rel-calor td{text-align:center;padding:4px 6px;font-size:12px}.rel-calor td:first-child{text-align:left;white-space:nowrap}.rel-calor th{font-size:11px;text-align:center}
+.calor-leg{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary);margin:0 0 8px}.calor-leg i{width:140px;height:10px;border-radius:5px;flex:none}.chao-calor .legenda-mapa .escala{display:none}.chao-calor .mapa .cidades path{stroke-opacity:.5}.calor-leg{display:none}.chao-calor .calor-leg{display:flex}
 .rel-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px;margin-top:16px}.rel-bloco{margin-top:16px;min-width:0}.rel-grade .rel-bloco{margin-top:0}
 .rel-bloco h3{margin:0 0 2px;font-size:15px}.ideia{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:999px;background:var(--text-primary);color:var(--surface-1);font-size:11px;font-weight:600;vertical-align:1px}
 .rel-linha{display:grid;grid-template-columns:minmax(120px,36%) 1fr 78px;align-items:center;gap:8px;padding:3px 0;font-size:13px}
