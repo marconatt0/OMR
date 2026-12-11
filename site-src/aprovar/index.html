@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>OMR · Aprovar acesso</title>
+<style>
+:root{--vermelho:#DA291C;--texto:#1f1f1e;--fundo:#f6f5f2;--cartao:#fff;--linha:#d9d7cf;--suave:#5f5e5a}
+@media (prefers-color-scheme:dark){:root{--texto:#f1efe8;--fundo:#181817;--cartao:#222221;--linha:#3a3a38;--suave:#b4b2a9}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--fundo);color:var(--texto);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:380px;background:var(--cartao);border:1px solid var(--linha);border-radius:14px;padding:24px}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-bottom:16px}
+.marca img{height:30px;background:var(--vermelho);padding:4px 8px;border-radius:6px}
+h1{font-size:18px;margin:0 0 6px}p{margin:6px 0 12px;color:var(--suave);font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--texto)}
+input[inputmode=numeric]{letter-spacing:.3em;font-size:20px;text-align:center}
+button{width:100%;margin-top:16px;font:inherit;font-weight:700;padding:11px;border:0;border-radius:8px;background:var(--vermelho);color:#fff;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.erro{color:#b3261e;font-size:14px;min-height:20px;margin:10px 0 0}.ok{color:#1b7a3a}
+code{display:block;word-break:break-all;background:var(--fundo);border:1px solid var(--linha);border-radius:8px;padding:8px;font-size:13px;margin:6px 0}
+#qr{display:grid;place-items:center;background:#fff;border-radius:8px;padding:10px;margin:8px 0}
+ol{padding-left:20px;font-size:14px;color:var(--suave)}
+</style>
+</head>
+<body>
+<main>
+<div class="marca"><img src="/logo_claro.png" alt="Claro"> OMR</div>
+<h1>Aprovar acesso</h1>
+<p id="quem">Carregando…</p>
+<form id="f" hidden>
+<label for="adm">Token de administrador</label><input id="adm" type="password" autocomplete="off" required>
+<p class="erro" id="erro" role="alert"></p>
+<button>Aprovar e enviar o link de cadastro</button>
+</form>
+<p class="erro" id="falha" role="alert"></p>
+<p id="feito" class="ok" hidden></p>
+<script>
+const t=new URLSearchParams(location.search).get("t")||"",f=document.getElementById("f"),erro=document.getElementById("erro");
+(async()=>{
+  const r=await fetch("/api/auth/aprovar?t="+encodeURIComponent(t),{cache:"no-store"}),j=await r.json();
+  if(!r.ok){document.getElementById("quem").hidden=true;document.getElementById("falha").textContent=j.erro||"Link inválido.";return}
+  document.getElementById("quem").textContent=j.nome+" ("+j.email+") pediu acesso ao OMR.";f.hidden=false;
+})();
+f.addEventListener("submit",async e=>{
+  e.preventDefault();erro.textContent="";const b=f.querySelector("button");b.disabled=true;
+  const r=await fetch("/api/auth/aprovar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({t,admin:f.adm.value})}),j=await r.json();
+  if(r.ok){f.hidden=true;const p=document.getElementById("feito");p.hidden=false;p.textContent="Aprovado. O link de cadastro foi enviado para "+j.email+".";return}
+  erro.textContent=j.erro||"Erro.";b.disabled=false;
+});
+</script>
+</main>
+</body>
+</html>

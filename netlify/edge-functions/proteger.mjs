@@ -3,8 +3,8 @@ import { cookieDe, ler, permitido } from "../shared/sessao.mjs";
 
 export default async (req, context) => {
   const s = await ler(cookieDe(req, "omr_sessao"), Netlify.env.get("OMR_SESSAO_SEGREDO"));
-  // vale só enquanto o e-mail continua na lista: tirar da OMR_EMAILS derruba a sessão
-  if (s && s.t === "sessao" && permitido(s.e, Netlify.env.get("OMR_EMAILS"))) {
+  // e-mail da lista: tirar da OMR_EMAILS derruba a sessão. Quem entrou por aprovação (a=1) vale até o cookie vencer
+  if (s && s.t === "sessao" && (s.a === 1 || permitido(s.e, Netlify.env.get("OMR_EMAILS")))) {
     const r = await context.next();
     r.headers.set("cache-control", "private, no-store");
     return r;
@@ -16,5 +16,5 @@ export default async (req, context) => {
 // páginas de login/ativação/administração e o QR não levam dados
 export const config = {
   path: "/*",
-  excludedPath: ["/login", "/login/*", "/ativar", "/ativar/*", "/admin", "/admin/*", "/qr.js", "/logo_claro.png", "/favicon.ico", "/api/auth/*"],
+  excludedPath: ["/login", "/login/*", "/ativar", "/ativar/*", "/admin", "/admin/*", "/solicitar", "/solicitar/*", "/aprovar", "/aprovar/*", "/qr.js", "/logo_claro.png", "/favicon.ico", "/api/auth/*"],
 };

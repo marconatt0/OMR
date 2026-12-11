@@ -36,7 +36,7 @@ ol{padding-left:20px;font-size:14px;color:var(--suave)}
 <p class="erro" id="erro" role="alert"></p>
 <button>Entrar</button>
 </form>
-<p style="margin-top:14px">Primeiro acesso? Peça o link de cadastro ao administrador.</p>
+<p style="margin-top:14px">Não tem acesso? <a href="/solicitar">Solicitar acesso</a>.</p>
 <script>
 const f=document.getElementById("f"),erro=document.getElementById("erro");
 try{document.getElementById("email").value=localStorage.getItem("omr_email")||""}catch(e){}

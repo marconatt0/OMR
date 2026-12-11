@@ -34,6 +34,7 @@ ol{padding-left:20px;font-size:14px;color:var(--suave)}
 <label for="adm">Token de administrador</label><input id="adm" type="password" autocomplete="off" required>
 <label for="email">E-mail da pessoa</label><input id="email" type="email" required>
 <button data-acao="convite">Gerar link de cadastro</button>
+<label style="font-weight:400"><input type="checkbox" id="rem" style="width:auto"> Remover o acesso de vez (quem entrou por pedido aprovado)</label>
 <button type="button" data-acao="redefinir" style="background:#5f5e5a">Redefinir (trocou de celular)</button>
 <p class="erro" id="erro" role="alert"></p>
 </form>
@@ -42,7 +43,7 @@ ol{padding-left:20px;font-size:14px;color:var(--suave)}
 const f=document.getElementById("f"),erro=document.getElementById("erro");
 async function enviar(acao){
   erro.textContent="";erro.className="erro";document.getElementById("saida").hidden=true;
-  const r=await fetch("/api/auth/"+acao,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({admin:f.adm.value,email:f.email.value})}),j=await r.json();
+  const r=await fetch("/api/auth/"+acao,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({admin:f.adm.value,email:f.email.value,remover:acao==='redefinir'&&f.rem.checked})}),j=await r.json();
   if(!r.ok){erro.textContent=j.erro||"Erro.";return}
   if(j.link){document.getElementById("link").textContent=j.link;document.getElementById("saida").hidden=false}
   else{erro.className="erro ok";erro.textContent="Pronto. Gere um novo link de cadastro para essa pessoa."}

@@ -36,6 +36,15 @@ Variáveis no Netlify (Site configuration → Environment variables):
 | `OMR_ADMIN_TOKEN` | senha do administrador, para `/admin` |
 | `OMR_SESSAO_HORAS` | opcional, duração do login (padrão 8) |
 
-Cadastro: o administrador abre `/admin`, informa o e-mail e envia o link gerado; a pessoa escaneia o QR no
+Pedido de acesso: a pessoa abre `/solicitar` (nome + e-mail @claro.com.br). O administrador recebe um e-mail com o link
+`/aprovar`; ao aprovar (com o token), a pessoa recebe por e-mail o link de cadastro do celular. Variáveis extras:
+
+| Variável | Valor |
+|---|---|
+| `OMR_ADMIN_EMAIL` | e-mail que recebe os pedidos |
+| `OMR_DOMINIOS` | opcional, quem pode pedir (padrão `@claro.com.br`) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | conta que envia os e-mails (Gmail: `smtp.gmail.com`, 465, senha de app) |
+
+Cadastro direto (sem pedido): o administrador abre `/admin`, informa o e-mail e envia o link gerado; a pessoa escaneia o QR no
 Authenticator (+ → Outra conta) e digita o primeiro código. Trocou de celular: `/admin` → Redefinir e novo link.
 Publicar (precisa do `npm install` antes): `python3 build_site.py && netlify deploy --prod --dir=dist`.
