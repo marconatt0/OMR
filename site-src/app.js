@@ -16,3 +16,10 @@
   addEventListener("hashchange", abrir);
   abrir();
 })();
+
+// Sair: apaga o cookie de sessão e volta para a tela de login
+document.getElementById("sair")?.addEventListener("click", async e => {
+  e.preventDefault();
+  try { await fetch("/api/auth/sair", {method: "POST", headers: {"content-type": "application/json"}, body: "{}"}); } catch (x) {}
+  location.href = "/login";
+});

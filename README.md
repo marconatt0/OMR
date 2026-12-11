@@ -21,3 +21,21 @@ Para gerá-los a partir do KML do Google My Maps: `python3 -c "import regionais,
 - `build_site.py`: monta `dist/` (site-src + mapa com os dados). Roda na máquina que tem os dados.
 - Publicar: `python3 build_site.py` e depois `netlify deploy --prod --dir=dist` (ou arrastar a pasta `dist/` em app.netlify.com/drop).
 - O `dist/` contém os dados dos sites: não vai para o GitHub (está no `.gitignore`). Proteja o endereço com senha no Netlify.
+
+## Login (Microsoft Authenticator)
+
+O site só abre com e-mail autorizado + código de 6 dígitos (TOTP) do Microsoft Authenticator (serve também Google/Oracle).
+`netlify/edge-functions/proteger.mjs` barra tudo sem sessão; `netlify/functions/auth.mjs` cuida do cadastro e do login.
+
+Variáveis no Netlify (Site configuration → Environment variables):
+
+| Variável | Valor |
+|---|---|
+| `OMR_EMAILS` | e-mails separados por vírgula; `@empresa.com.br` libera o domínio inteiro |
+| `OMR_SESSAO_SEGREDO` | texto aleatório com 24+ caracteres (assina o cookie e criptografa os segredos) |
+| `OMR_ADMIN_TOKEN` | senha do administrador, para `/admin` |
+| `OMR_SESSAO_HORAS` | opcional, duração do login (padrão 8) |
+
+Cadastro: o administrador abre `/admin`, informa o e-mail e envia o link gerado; a pessoa escaneia o QR no
+Authenticator (+ → Outra conta) e digita o primeiro código. Trocou de celular: `/admin` → Redefinir e novo link.
+Publicar (precisa do `npm install` antes): `python3 build_site.py && netlify deploy --prod --dir=dist`.

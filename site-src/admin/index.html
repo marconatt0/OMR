@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>OMR · Administração</title>
+<style>
+:root{--vermelho:#DA291C;--texto:#1f1f1e;--fundo:#f6f5f2;--cartao:#fff;--linha:#d9d7cf;--suave:#5f5e5a}
+@media (prefers-color-scheme:dark){:root{--texto:#f1efe8;--fundo:#181817;--cartao:#222221;--linha:#3a3a38;--suave:#b4b2a9}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--fundo);color:var(--texto);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:380px;background:var(--cartao);border:1px solid var(--linha);border-radius:14px;padding:24px}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-bottom:16px}
+.marca img{height:30px;background:var(--vermelho);padding:4px 8px;border-radius:6px}
+h1{font-size:18px;margin:0 0 6px}p{margin:6px 0 12px;color:var(--suave);font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--texto)}
+input[inputmode=numeric]{letter-spacing:.3em;font-size:20px;text-align:center}
+button{width:100%;margin-top:16px;font:inherit;font-weight:700;padding:11px;border:0;border-radius:8px;background:var(--vermelho);color:#fff;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.erro{color:#b3261e;font-size:14px;min-height:20px;margin:10px 0 0}.ok{color:#1b7a3a}
+code{display:block;word-break:break-all;background:var(--fundo);border:1px solid var(--linha);border-radius:8px;padding:8px;font-size:13px;margin:6px 0}
+#qr{display:grid;place-items:center;background:#fff;border-radius:8px;padding:10px;margin:8px 0}
+ol{padding-left:20px;font-size:14px;color:var(--suave)}
+</style>
+</head>
+<body>
+<main>
+<div class="marca"><img src="/logo_claro.png" alt="Claro"> OMR</div>
+<h1>Administração</h1>
+<p>Gera o link de cadastro de uma pessoa (vale 48 horas e só funciona uma vez) ou libera um novo celular.</p>
+<form id="f">
+<label for="adm">Token de administrador</label><input id="adm" type="password" autocomplete="off" required>
+<label for="email">E-mail da pessoa</label><input id="email" type="email" required>
+<button data-acao="convite">Gerar link de cadastro</button>
+<button type="button" data-acao="redefinir" style="background:#5f5e5a">Redefinir (trocou de celular)</button>
+<p class="erro" id="erro" role="alert"></p>
+</form>
+<div id="saida" hidden><p>Envie este link para a pessoa:</p><code id="link"></code></div>
+<script>
+const f=document.getElementById("f"),erro=document.getElementById("erro");
+async function enviar(acao){
+  erro.textContent="";erro.className="erro";document.getElementById("saida").hidden=true;
+  const r=await fetch("/api/auth/"+acao,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({admin:f.adm.value,email:f.email.value})}),j=await r.json();
+  if(!r.ok){erro.textContent=j.erro||"Erro.";return}
+  if(j.link){document.getElementById("link").textContent=j.link;document.getElementById("saida").hidden=false}
+  else{erro.className="erro ok";erro.textContent="Pronto. Gere um novo link de cadastro para essa pessoa."}
+}
+f.addEventListener("submit",e=>{e.preventDefault();enviar("convite")});
+f.querySelector("[data-acao=redefinir]").addEventListener("click",()=>f.reportValidity()&&enviar("redefinir"));
+</script>
+</main>
+</body>
+</html>

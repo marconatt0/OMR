@@ -1,4 +1,8 @@
 # O site sai da pasta dist/, montada na sua máquina com: python3 build_site.py
 # (os dados da empresa não estão no GitHub; por isso não há comando de build aqui).
+# Login: netlify/edge-functions/proteger.mjs (barreira) + netlify/functions/auth.mjs (código do autenticador).
 [build]
   publish = "dist"
+
+[functions]
+  directory = "netlify/functions"

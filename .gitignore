@@ -6,3 +6,5 @@ __pycache__/
 mapa/sites_dados.json
 mapa/dados/
 dist/
+node_modules/
+.netlify/
