@@ -56,3 +56,15 @@ Publicar (precisa do `npm install` antes): `python3 build_site.py && netlify dep
 A aba MOS (menu hambúrguer) usa a planilha `mapa/dados/Atualizacao_MOS.xlsx` (não vai para o GitHub). Para pegar a base atual do repositório MOS:
 `curl -L https://raw.githubusercontent.com/marconatt0/MOS/main/data/Atualizacao_MOS.xlsx -o mapa/dados/Atualizacao_MOS.xlsx`.
 As edições ficam salvas no navegador de cada pessoa; "Atualizar planilha" mescla um .xlsx novo por site.
+
+## Papéis
+
+| Papel | Vê | Edita |
+|---|---|---|
+| `tecnico` | Home / Chamados, OMR (mapa e relatórios) e cálculo de autonomia | não |
+| `infra` | tudo, incluindo MOS | sim (MOS) |
+| `admin` | tudo, mais Administração | sim, e tem o **modo ensaio** |
+
+A planilha do MOS fica em `/privado/` e o servidor só entrega para `infra` e `admin`. O modo ensaio (menu hambúrguer, só admin) usa uma cópia
+separada dos dados da aba MOS e mostra os chamados de teste na Home; o que se edita nele não chega aos dados normais.
+Esconder abas na tela é só organização: o que é privado precisa ser barrado no servidor (`netlify/edge-functions/proteger.mjs`).

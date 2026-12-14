@@ -9,6 +9,8 @@ export default async (req, context) => {
     if (s.s === 0 && !/^\/senha\/?$/.test(new URL(req.url).pathname)) {
       return (req.headers.get("accept") || "").includes("text/html") ? Response.redirect(new URL("/senha", req.url), 302) : new Response("Defina sua senha", { status: 403 });
     }
+    // dados privados (planilha do MOS): só infra e admin; técnico (ou cookie antigo, sem papel) recebe 403
+    if (new URL(req.url).pathname.startsWith("/privado/") && s.r !== "infra" && s.r !== "admin") return new Response("Sem permissão", { status: 403 });
     const r = await context.next();
     r.headers.set("cache-control", "private, no-store");
     return r;

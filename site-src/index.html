@@ -30,19 +30,23 @@
       <div class="hamb-painel" id="menu-hamb" hidden>
         <p class="hamb-eu" id="hamb-eu" hidden></p>
         <a href="#/autonomia" data-aba="autonomia">Cálculo de autonomia de bateria</a>
-        <a href="#/mos" data-aba="mos">MOS · Pendências dos sites</a>
+        <a href="#/mos" data-aba="mos" data-papeis="infra admin" hidden>MOS · Pendências dos sites</a>
+        <button type="button" class="hamb-item" id="ensaio-alt" data-papeis="admin" hidden>Modo ensaio: desligado</button>
+        <a href="/admin" data-papeis="admin" hidden>Administração</a>
         <a href="/senha">Alterar senha</a>
         <a href="/login" id="sair">Sair</a>
       </div>
     </div>
   </div>
 </header>
+<div class="faixa-ensaio" id="faixa-ensaio" role="status" hidden>MODO ENSAIO · o que você editar aqui não altera os dados normais <button type="button" id="ensaio-sair">Sair do ensaio</button></div>
 
 <main class="conteudo">
   <section id="aba-home" data-aba="home" hidden>
     <h1>Home / Chamados</h1>
     <p class="sub">Esta área será montada depois.</p>
     <div class="cartao vazio">Em construção.</div>
+    <div class="cartao" id="ensaio-chamados" hidden><h3>Chamados de teste</h3><p class="nota">Modo ensaio ligado: os chamados de teste vão aparecer aqui. Ainda não há nenhum.</p></div>
   </section>
 
   <section id="aba-omr" data-aba="omr" hidden>
@@ -74,7 +78,6 @@
     <h1>MOS · Pendências dos sites</h1>
     <p class="sub">Pendências de zeladoria e sharing por site: filtre, atualize status e datas, baixe os CSV por detentora e atualize com uma planilha nova. As edições ficam salvas neste navegador.</p>
     <div class="cartao" id="mos-app"></div>
-    <script type="application/octet-stream" id="mos-xlsx"><!--MOS_XLSX--></script>
   </section>
 </main>
 

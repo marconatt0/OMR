@@ -73,3 +73,9 @@ h1 { margin: 0; font-size: 28px; font-weight: 600; }
 @media (max-width: 760px) { .topo-dir { margin-left: auto; } .menu-topo { width: auto; margin-left: 0; } .hamb-painel { right: -4px; } }
 
 .hamb-eu { margin: 4px 14px 8px; padding-bottom: 8px; border-bottom: 1px solid #e3e4e8; color: var(--cabo); font-size: 13px; word-break: break-all; }
+
+.hamb-item { display: block; width: 100%; text-align: left; font: inherit; font-weight: 500; padding: 11px 14px; border: 0; border-radius: 8px; background: none; color: var(--tinta); cursor: pointer; }
+.hamb-item:hover { background: var(--ceu); }
+.hamb-item[aria-pressed="true"] { color: #8a5a00; background: #fff4d6; font-weight: 600; }
+.faixa-ensaio { background: #ffd54a; color: #3b2a00; text-align: center; padding: 8px 16px; font-weight: 600; font-size: 14px; }
+.faixa-ensaio button { margin-left: 10px; font: inherit; font-size: 13px; padding: 3px 10px; border: 1px solid #3b2a00; border-radius: 999px; background: transparent; color: #3b2a00; cursor: pointer; }

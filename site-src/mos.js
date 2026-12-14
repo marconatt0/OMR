@@ -6,7 +6,12 @@
   if (!raiz) return;
   const COLS = ["Site", "ID Sharing", "Categoria", "Detentora", "Status", "MOS Plan", "Data Previsão", "Data Conclusão", "Ofensor", "Ação", "Obs. data (original)", "Aba"];
   const DATAS = ["MOS Plan", "Data Previsão", "Data Conclusão"], STATUS_PADRAO = ["Em andamento", "Cobrado", "Ninho habitado", "Concluído"];
-  const ABA_2026 = "Base 2026", CHAVE = "omr_mos_dados_v1";
+  const ABA_2026 = "Base 2026";
+  // modo ensaio (só admin): usa uma cópia separada dos dados; nada do que for editado lá chega aos dados normais
+  const ensaio = () => !!(window.omrEnsaio && window.omrEnsaio());
+  const chaveNormal = () => "omr_mos_dados_v1", CHAVE_ENSAIO = "omr_mos_ensaio_v1";
+  const chaveSalva = () => ensaio() ? CHAVE_ENSAIO : chaveNormal();
+  const podeEditar = () => window.omrPapel === "infra" || window.omrPapel === "admin";
   const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   const limpa = v => (v === null || v === undefined) ? "" : String(v).replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").trim();
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -74,13 +79,19 @@
 
   // ---------- estado e armazenamento (neste navegador)
   let dados = [], pend = {}, aviso = "";
-  const base = () => { const t = document.getElementById("mos-xlsx"); if (!t || !t.textContent.trim()) return []; return lerXlsx(Uint8Array.from(atob(t.textContent.trim()), c => c.charCodeAt(0))); };
-  function carregar() {
-    try { const s = localStorage.getItem(CHAVE); if (s) return JSON.parse(s); } catch (e) {}
-    return base();
+  // a planilha base é um arquivo privado (/privado/...), que o servidor só entrega para infra e admin
+  async function base() {
+    const r = await fetch("/privado/Atualizacao_MOS.xlsx", {cache: "no-store"});
+    return r.ok ? lerXlsx(new Uint8Array(await r.arrayBuffer())) : [];
+  }
+  const ler = k => { try { const t = localStorage.getItem(k); return t ? JSON.parse(t) : null; } catch (e) { return null; } };
+  async function carregar() {
+    const proprio = ler(chaveSalva());
+    if (proprio) return proprio;
+    return ensaio() ? (ler(chaveNormal()) || await base()) : await base();        // o ensaio começa como cópia dos dados normais
   }
   function salvar() {
-    try { localStorage.setItem(CHAVE, JSON.stringify(dados)); aviso = ""; } catch (e) { aviso = "Não foi possível salvar neste navegador (armazenamento cheio ou bloqueado). Baixe o CSV para não perder as edições."; }
+    try { localStorage.setItem(chaveSalva(), JSON.stringify(dados)); aviso = ""; } catch (e) { aviso = "Não foi possível salvar neste navegador (armazenamento cheio ou bloqueado). Baixe o CSV para não perder as edições."; }
   }
 
   // ---------- filtros
@@ -141,7 +152,8 @@
   function render() {
     const fil = filtrar(), p26 = fil.filter(r => r.Aba === ABA_2026), fed = fil.filter(r => r.Aba !== ABA_2026);
     const planos = dados.map(r => r["MOS Plan"]).filter(Boolean).sort();
-    let h = aviso ? `<p class="mos-aviso">${esc(aviso)}</p>` : "";
+    let h = ensaio() ? `<p class="mos-ensaio"><b>Modo ensaio.</b> Estes dados são uma cópia de teste: o que você editar aqui não altera os dados normais. <button type="button" id="mos-zerar-ensaio">Zerar o ensaio</button></p>` : "";
+    if (aviso) h += `<p class="mos-aviso">${esc(aviso)}</p>`;
     h += `<div class="mos-filtros">${multi("Site", opcoes("Site"))}${multi("Categoria", opcoes("Categoria"))}${multi("Detentora", opcoes("Detentora"))}${multi("Status", [...statusOps(), "(sem status)"])}`
       + `<label class="mos-data">MOS Plan de <input type="date" id="mos-de" value="${F.de}" min="${planos[0] || ""}" max="${planos.at(-1) || ""}"></label>`
       + `<label class="mos-data">até <input type="date" id="mos-ate" value="${F.ate}" min="${planos[0] || ""}" max="${planos.at(-1) || ""}"></label>`
@@ -199,15 +211,16 @@
   raiz.addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.aba) { aba = b.dataset.aba; render(); return; }
+    if (b.id === "mos-zerar-ensaio") { if (!confirm("Apagar as edições do ensaio e recomeçar da cópia dos dados normais?")) return; try { localStorage.removeItem(CHAVE_ENSAIO); } catch (x) {} await iniciar(); return; }
     if (b.id === "mos-limpar") { Object.keys(F).forEach(k => F[k] instanceof Set ? F[k].clear() : (F[k] = "")); render(); return; }
     if (b.id === "mos-salvar" || b.id === "mos-mover") {
       const mover = b.id === "mos-mover";
       dados.forEach(r => { const e2 = pend[r._id]; if (!e2) return; ["Status", ...DATAS.slice(1)].forEach(c => { if (e2[c] !== undefined) r[c] = e2[c]; }); if (mover && e2.Mover) r.Aba = ABA_2026; });
       pend = {}; salvar(); render(); return;
     }
-    if (b.id === "mos-restaurar") { if (!confirm("Voltar para a planilha original? As edições salvas neste navegador serão apagadas.")) return; try { localStorage.removeItem(CHAVE); } catch (x) {} dados = base(); pend = {}; relMesc = null; aviso = ""; render(); return; }
+    if (b.id === "mos-restaurar") { if (!confirm(ensaio() ? "Voltar o ensaio para a planilha original?" : "Voltar para a planilha original? As edições salvas neste navegador serão apagadas.")) return; try { localStorage.removeItem(chaveSalva()); } catch (x) {} dados = await base(); pend = {}; relMesc = null; aviso = ""; render(); return; }
     if (b.id === "mos-aplicar" && relMesc) {
-      try { localStorage.setItem(CHAVE + "_backup", JSON.stringify(dados)); } catch (x) {}
+      try { localStorage.setItem(chaveSalva() + "_backup", JSON.stringify(dados)); } catch (x) {}
       dados = relMesc.res; relMesc = null; pend = {}; salvar(); aba = "pend"; render(); return;
     }
     if (b.id === "mos-copiar") { try { await navigator.clipboard.writeText(EMAIL); } catch (x) { const r = document.createRange(); r.selectNode(document.getElementById("mos-email")); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); } b.textContent = "Copiado!"; setTimeout(() => { b.textContent = "Copiar e-mail"; }, 1500); return; }
@@ -219,15 +232,20 @@
     }
   });
 
-  // a planilha só é lida quando a aba MOS abre: carrega a biblioteca de .xlsx sob demanda
+  // a planilha só é lida quando a aba MOS abre: carrega a biblioteca de .xlsx e os dados sob demanda
   let pronto = false;
+  async function iniciar() {
+    if (!podeEditar()) { raiz.textContent = "Seu papel não tem acesso a esta área."; return; }
+    raiz.textContent = "Carregando…";
+    try { dados = await carregar(); pend = {}; relMesc = null; aviso = ""; render(); } catch (e) { raiz.textContent = "Erro ao ler a planilha: " + e.message; }
+  }
   window.omrMosAbrir = function () {
     if (pronto) return; pronto = true;
-    raiz.textContent = "Carregando…";
     const s = document.createElement("script");
     s.src = "/vendor/xlsx.mini.min.js";
-    s.onload = () => { try { dados = carregar(); render(); } catch (e) { raiz.textContent = "Erro ao ler a planilha: " + e.message; } };
+    s.onload = iniciar;
     s.onerror = () => { raiz.textContent = "Não foi possível carregar a biblioteca de planilhas."; pronto = false; };
     document.head.appendChild(s);
   };
+  window.addEventListener("omr-ensaio", () => { if (pronto) iniciar(); });      // ligou/desligou o ensaio: troca o conjunto de dados
 })();

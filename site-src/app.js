@@ -11,11 +11,14 @@
   document.addEventListener("click", e => { if (!painel.hidden && !e.target.closest(".topo-dir")) fecharMenu(); });
   painel.addEventListener("click", e => { if (e.target.closest("a")) fecharMenu(); });
 
+  // papéis: técnico vê home, OMR e autonomia (sem editar); infra e admin veem tudo e editam. Enquanto o papel não chega, vale o de técnico.
+  const ABAS = {tecnico: ["home", "omr", "autonomia"], infra: ["home", "omr", "autonomia", "mos"], admin: ["home", "omr", "autonomia", "mos"]};
+  const podeVer = aba => (ABAS[window.omrPapel] || ABAS.tecnico).includes(aba);
   const abas = [...document.querySelectorAll("main > section[data-aba]")];
   const links = [...document.querySelectorAll(".topo a[data-aba]")];
   function abrir() {
     const nome = (location.hash.match(/^#\/(\w+)/) || [])[1];
-    const atual = abas.some(a => a.dataset.aba === nome) ? nome : "home";
+    const atual = abas.some(a => a.dataset.aba === nome) && podeVer(nome) ? nome : "home";
     abas.forEach(a => { a.hidden = a.dataset.aba !== atual; });
     links.forEach(l => l.toggleAttribute("aria-current", l.dataset.aba === atual) || l.removeAttribute("aria-current"));
     links.forEach(l => { if (l.dataset.aba === atual) l.setAttribute("aria-current", "page"); });
@@ -28,6 +31,7 @@
   }
   addEventListener("hashchange", abrir);
   abrir();
+  window.omrRotear = abrir;
 })();
 
 // Sair: apaga o cookie de sessão e volta para a tela de login
@@ -74,10 +78,35 @@ document.getElementById("sair")?.addEventListener("click", async e => {
   });
 })();
 
-// Quem está logado e com qual papel (aparece no topo do menu hambúrguer; window.omrPapel fica disponível para a tela)
-fetch("/api/auth/eu", {cache: "no-store"}).then(r => r.ok ? r.json() : null).then(j => {
-  if (!j) return;
-  window.omrPapel = j.papel;
-  const eu = document.getElementById("hamb-eu");
-  if (eu) { eu.textContent = `${j.email} · ${j.papelRotulo}`; eu.hidden = false; }
-}).catch(() => {});
+// Quem está logado e com qual papel: aparece no topo do menu, libera/esconde itens (data-papeis) e as abas.
+// Atenção: isto só organiza a tela. O que é privado (planilha do MOS) é barrado no servidor, em netlify/edge-functions/proteger.mjs.
+(() => {
+  const ensaioLigado = () => window.omrPapel === "admin" && (() => { try { return localStorage.getItem("omr_ensaio") === "1"; } catch (e) { return false; } })();
+  window.omrEnsaio = ensaioLigado;
+  function atualizarEnsaio() {
+    const on = ensaioLigado();
+    document.getElementById("faixa-ensaio").hidden = !on;
+    document.getElementById("ensaio-chamados").hidden = !on;
+    const b = document.getElementById("ensaio-alt");
+    b.textContent = "Modo ensaio: " + (on ? "ligado" : "desligado"); b.setAttribute("aria-pressed", String(on));
+    document.body.classList.toggle("ensaio", on);
+  }
+  function mudarEnsaio(on) {
+    try { localStorage.setItem("omr_ensaio", on ? "1" : "0"); } catch (e) {}
+    atualizarEnsaio();
+    window.dispatchEvent(new Event("omr-ensaio"));
+  }
+  document.getElementById("ensaio-alt").addEventListener("click", () => mudarEnsaio(!ensaioLigado()));
+  document.getElementById("ensaio-sair").addEventListener("click", () => mudarEnsaio(false));
+
+  fetch("/api/auth/eu", {cache: "no-store"}).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return;
+    window.omrPapel = j.papel;
+    document.body.dataset.papel = j.papel;
+    const eu = document.getElementById("hamb-eu");
+    if (eu) { eu.textContent = `${j.email} · ${j.papelRotulo}`; eu.hidden = false; }
+    document.querySelectorAll("[data-papeis]").forEach(el => { el.hidden = !el.dataset.papeis.split(" ").includes(j.papel); });
+    atualizarEnsaio();
+    window.omrRotear && window.omrRotear();            // se a pessoa abriu direto uma aba que o papel não vê, volta para a home
+  }).catch(() => {});
+})();

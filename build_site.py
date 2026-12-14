@@ -4,7 +4,6 @@ Os dados da empresa (mapa/*.json, mapa/dados/) não vão para o GitHub, então e
 e o dist/ sai daqui direto para o Netlify (netlify deploy). Sem os dados, o mapa sai só com as cidades.
 Uso:  python3 build_site.py
 """
-import base64
 import shutil
 import sys
 from pathlib import Path
@@ -40,10 +39,12 @@ def main():
     fichas = r.FICHA_HTML.replace("%s", sites_dados.fichas_json())
     pagina = (pagina.replace("/*MAPA_CSS*/", r.CSS).replace("<!--MAPA-->", mapa_html()).replace("<!--RELATORIO-->", r.relatorio_html())
               .replace("<!--FICHAS-->", fichas).replace("/*MAPA_JS*/", r.ZOOM_JS + r.FICHA_JS + r.FILTRO_JS + r.RELATORIO_JS + r.DICA_JS))
-    # aba MOS: a planilha base vai embutida (fica só no dist/, que não vai para o GitHub). Sem ela, a aba abre vazia.
+    # aba MOS: a planilha base vai para dist/privado/ (o servidor só entrega para infra e admin; não vai para o GitHub)
     mos = AQUI / "mapa" / "dados" / "Atualizacao_MOS.xlsx"
-    pagina = pagina.replace("<!--MOS_XLSX-->", base64.b64encode(mos.read_bytes()).decode() if mos.exists() else "")
-    if not mos.exists():
+    if mos.exists():
+        (DIST / "privado").mkdir(exist_ok=True)
+        shutil.copy(mos, DIST / "privado" / "Atualizacao_MOS.xlsx")
+    else:
         print("aviso: mapa/dados/Atualizacao_MOS.xlsx não encontrada; a aba MOS abre sem dados (use 'Atualizar planilha').")
     (DIST / "index.html").write_text(pagina)
     (DIST / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n")

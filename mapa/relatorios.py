@@ -360,7 +360,7 @@ FICHA_JS = """
 def filtro_equip():
     """Filtros ao lado do mapa: equipamentos (marcados = o site tem todos) e, fechado, a autonomia do site."""
     caixa = lambda atr, v, r: f'<label><input type="checkbox" data-{atr}="{v}"><span>{r}</span></label>'
-    equip = "".join(caixa("eq", v, r) for v, r in (("gmg", "GMG"), ("bat", "Bateria"), ("arcon", "Arcon (ar-condicionado)"), ("ups", "UPS")))
+    equip = "".join(caixa("eq", v, r) for v, r in (("gmg", "GMG"), ("bat", "Bateria"), ("arcon", "Arcon (ar-condicionado)"), ("ups", "UPS"), ("gpon", "GPON"), ("mono", "Monosite")))
     aut = "".join(caixa("aut", v, r) for v, r in (("sem", "Sem autonomia"), ("lt1", "&lt; 1h"), ("1-2", "Entre 1 e 2h"), ("2-3", "Entre 2 e 3h"),
                                                   ("3-4", "Entre 3 e 4h"), ("4-5", "Entre 4 e 5h"), ("5-6", "Entre 5 e 6h"), ("6-7", "Entre 6 e 7h"), ("7-8", "Entre 7 e 8h"), ("gt8", "&gt; 8h")))
     return ('<fieldset class="filtro-eq"><legend>Sites que têm</legend>' + equip +
@@ -546,7 +546,8 @@ FILTRO_JS = """
   const pinos = [...document.querySelectorAll("svg.mapa .pin[data-site], .moveis [data-site]")].map(p => {
     const d = D[p.dataset.site];
     return [p, d && {gmg: d.geradores.length > 0 || d.baterias.some(b => b.gmg === "SIM"), bat: d.baterias.length > 0,
-                     arcon: d.ar.length > 0, ups: d.ups.length > 0, aut: d.aut}];
+                     arcon: d.ar.length > 0, ups: d.ups.length > 0, aut: d.aut,
+                     gpon: (d.info || {}).gpon === "SIM", mono: (d.info || {}).monosite === "SIM"}];
   });
   const marcados = atr => [...document.querySelectorAll(`.filtro-eq [data-${atr}]:checked`)].map(c => c.dataset[atr]);
   function aplicar() {
