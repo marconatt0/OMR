@@ -1,0 +1,36 @@
+/* Aba MOS */
+.mos-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.mos-multi { position: relative; }
+.mos-multi summary { list-style: none; cursor: pointer; padding: 7px 14px; border: 1px solid #c9cbd1; border-radius: 999px; background: #fff; font-size: 14px; user-select: none; }
+.mos-multi summary::-webkit-details-marker { display: none; }
+.mos-multi[open] summary { border-color: var(--claro); }
+.mos-ops { position: absolute; z-index: 15; top: calc(100% + 6px); left: 0; min-width: 230px; max-height: 280px; overflow: auto; background: #fff; border: 1px solid #d9dbe0; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 6px; }
+.mos-ops label { display: flex; gap: 8px; align-items: center; padding: 5px 8px; font-size: 14px; cursor: pointer; border-radius: 6px; }
+.mos-ops label:hover { background: var(--ceu); }
+.mos-data { font-size: 13px; color: var(--cabo); display: inline-flex; align-items: center; gap: 6px; }
+.mos-data input, .mos-tab input[type=date], .mos-tab select { font: inherit; font-size: 13px; padding: 5px 6px; border: 1px solid #c9cbd1; border-radius: 6px; background: #fff; color: var(--tinta); }
+.mos-abas { display: flex; gap: 4px; border-bottom: 1px solid #e3e4e8; margin-bottom: 14px; flex-wrap: wrap; }
+.mos-abas button { font: inherit; font-weight: 500; padding: 9px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--cabo); cursor: pointer; }
+.mos-abas button[aria-selected="true"] { color: var(--claro); border-bottom-color: var(--claro); font-weight: 600; }
+.mos-metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 12px; }
+.mos-metricas div { background: #fff; border: 1px solid #e3e4e8; border-radius: 12px; padding: 10px 14px; }
+.mos-metricas b { display: block; font-size: 26px; font-weight: 600; }
+.mos-metricas span { color: var(--cabo); font-size: 13px; }
+.mos-rolar { overflow: auto; max-height: 460px; border: 1px solid #e3e4e8; border-radius: 10px; }
+.mos-tab { min-width: 1100px; }
+.mos-tab th { position: sticky; top: 0; background: #f7f7f9; z-index: 1; white-space: nowrap; }
+.mos-tab td { vertical-align: top; font-size: 13px; }
+.mos-acao { white-space: pre-line; min-width: 260px; }
+.mos-botoes, .mos-baixar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.mos-app button, #mos-app button:not(.x) { font: inherit; font-size: 14px; }
+#mos-app .mos-botoes button, #mos-app .mos-baixar button, #mos-app #mos-copiar { padding: 8px 14px; border: 1px solid #c9cbd1; border-radius: 8px; background: #fff; color: var(--tinta); cursor: pointer; }
+#mos-app .mos-botoes button:hover:not(:disabled), #mos-app .mos-baixar button:hover { border-color: var(--claro); color: var(--claro); }
+#mos-app .mos-prim { background: var(--claro); border-color: var(--claro); color: #fff; font-weight: 600; }
+#mos-app .mos-prim:hover:not(:disabled) { background: var(--claro-escuro); color: #fff; }
+#mos-app button:disabled { opacity: .45; cursor: default; }
+#mos-limpar { padding: 7px 12px; border: 0; background: none; color: var(--cabo); text-decoration: underline; cursor: pointer; }
+.mos-baixar select { font: inherit; font-size: 14px; padding: 7px; border: 1px solid #c9cbd1; border-radius: 8px; margin-right: 6px; }
+.mos-aviso { background: #fff4e5; border: 1px solid #f0c27b; border-radius: 8px; padding: 8px 12px; font-size: 14px; }
+.mos-email { background: #f7f7f9; border: 1px solid #e3e4e8; border-radius: 10px; padding: 12px; white-space: pre-wrap; font: inherit; font-size: 14px; }
+#mos-app h3 { margin: 20px 0 6px; font-size: 16px; }
+.mos-tab th, .mos-tab td { text-align: left; }

@@ -48,3 +48,9 @@ Pedido de acesso: a pessoa abre `/solicitar` (nome + e-mail @claro.com.br). O ad
 Cadastro direto (sem pedido): o administrador abre `/admin`, informa o e-mail e envia o link gerado; a pessoa escaneia o QR no
 Authenticator (+ → Outra conta) e digita o primeiro código. Trocou de celular: `/admin` → Redefinir e novo link.
 Publicar (precisa do `npm install` antes): `python3 build_site.py && netlify deploy --prod --dir=dist`.
+
+## Aba MOS
+
+A aba MOS (menu hambúrguer) usa a planilha `mapa/dados/Atualizacao_MOS.xlsx` (não vai para o GitHub). Para pegar a base atual do repositório MOS:
+`curl -L https://raw.githubusercontent.com/marconatt0/MOS/main/data/Atualizacao_MOS.xlsx -o mapa/dados/Atualizacao_MOS.xlsx`.
+As edições ficam salvas no navegador de cada pessoa; "Atualizar planilha" mescla um .xlsx novo por site.

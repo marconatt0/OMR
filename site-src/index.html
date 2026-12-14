@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
 <style>/*MAPA_CSS*/</style>
 <link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="mos.css">
 </head>
 <body>
 <header class="topo">
@@ -28,6 +29,7 @@
       </button>
       <div class="hamb-painel" id="menu-hamb" hidden>
         <a href="#/autonomia" data-aba="autonomia">Cálculo de autonomia de bateria</a>
+        <a href="#/mos" data-aba="mos">MOS · Pendências dos sites</a>
         <a href="/login" id="sair">Sair</a>
       </div>
     </div>
@@ -65,11 +67,19 @@
     <div class="calc-resultados" id="calc-res" aria-live="polite"></div>
     </div>
   </section>
+
+  <section id="aba-mos" data-aba="mos" hidden>
+    <h1>MOS · Pendências dos sites</h1>
+    <p class="sub">Pendências de zeladoria e sharing por site: filtre, atualize status e datas, baixe os CSV por detentora e atualize com uma planilha nova. As edições ficam salvas neste navegador.</p>
+    <div class="cartao" id="mos-app"></div>
+    <script type="application/octet-stream" id="mos-xlsx"><!--MOS_XLSX--></script>
+  </section>
 </main>
 
 <div id="dica" role="tooltip" hidden></div>
 <!--FICHAS-->
 <script>/*MAPA_JS*/</script>
+<script src="mos.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -19,8 +19,9 @@
     abas.forEach(a => { a.hidden = a.dataset.aba !== atual; });
     links.forEach(l => l.toggleAttribute("aria-current", l.dataset.aba === atual) || l.removeAttribute("aria-current"));
     links.forEach(l => { if (l.dataset.aba === atual) l.setAttribute("aria-current", "page"); });
-    document.title = {omr: "OMR · Mapa", autonomia: "OMR · Autonomia de bateria"}[atual] || "OMR · Home / Chamados";
+    document.title = {omr: "OMR · Mapa", autonomia: "OMR · Autonomia de bateria", mos: "OMR · MOS"}[atual] || "OMR · Home / Chamados";
     fecharMenu();
+    if (atual === "mos" && window.omrMosAbrir) window.omrMosAbrir();
     window.scrollTo(0, 0);
     // o mapa mede o tamanho dos pinos pela tela: refaz a conta quando a aba aparece
     requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
