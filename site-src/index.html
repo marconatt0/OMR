@@ -18,11 +18,19 @@
       <img src="logo_claro.png" alt="Claro">
       OMR
     </div>
-    <nav class="menu-topo" aria-label="Menu">
-      <a href="#/home" data-aba="home">Home / Chamados</a>
-      <a href="#/omr" data-aba="omr">OMR</a>
-      <a href="/login" id="sair">Sair</a>
-    </nav>
+    <div class="topo-dir">
+      <nav class="menu-topo" aria-label="Menu">
+        <a href="#/home" data-aba="home">Home / Chamados</a>
+        <a href="#/omr" data-aba="omr">OMR</a>
+      </nav>
+      <button type="button" class="hamb" id="hamb" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-hamb">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+      <div class="hamb-painel" id="menu-hamb" hidden>
+        <a href="#/autonomia" data-aba="autonomia">Cálculo de autonomia de bateria</a>
+        <a href="/login" id="sair">Sair</a>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -38,6 +46,22 @@
     <p class="sub">Mapa do RS por regional, com os dados de baterias, geradores, UPS e ar-condicionado de cada site. Clique em um pino para abrir a ficha do site.</p>
     <!--MAPA-->
     <!--RELATORIO-->
+  </section>
+
+  <section id="aba-autonomia" data-aba="autonomia" hidden>
+    <h1>Cálculo de autonomia de bateria</h1>
+    <p class="sub">Autonomia = quantidade de bancos × A/h do banco × percentual ÷ consumo, mostrada em horas:minutos para 50%, 70%, 90% e 100% da carga.</p>
+    <form class="cartao calc" id="calc" novalidate>
+      <label for="calc-qtd">Quantidade de banco</label>
+      <input id="calc-qtd" inputmode="decimal" autocomplete="off" placeholder="Digite a quantidade">
+      <label for="calc-ah">A/h do banco</label>
+      <input id="calc-ah" inputmode="decimal" autocomplete="off" placeholder="Digite o A/h">
+      <label for="calc-consumo">Consumo</label>
+      <input id="calc-consumo" inputmode="decimal" autocomplete="off" placeholder="Digite o consumo">
+      <p class="calc-erro" id="calc-erro" role="alert"></p>
+      <button type="submit" class="calc-botao">Calcular</button>
+    </form>
+    <div class="calc-resultados" id="calc-res" aria-live="polite"></div>
   </section>
 </main>
 
