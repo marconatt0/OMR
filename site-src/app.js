@@ -52,18 +52,23 @@ document.getElementById("sair")?.addEventListener("click", async e => {
     }
     botao.textContent = "Copiado!"; setTimeout(() => { botao.textContent = "Copiar"; }, 1500);
   }
+  // os 4 quadrados ficam sempre na tela; antes de calcular mostram --:--
+  function desenhar(tempos) {
+    res.innerHTML = "";
+    [50, 70, 90, 100].forEach(p => {
+      const tempo = tempos ? tempos[p] : null, card = document.createElement("div");
+      card.className = "calc-card" + (tempo ? "" : " vazio");
+      card.innerHTML = `<span>Autonomia ${p}%:</span><strong>${tempo || "--:--"}</strong><button type="button"${tempo ? "" : " disabled"}>Copiar</button>`;
+      if (tempo) card.querySelector("button").addEventListener("click", ev => copiar(`Autonomia ${p}%: ${tempo}`, ev.currentTarget));
+      res.appendChild(card);
+    });
+  }
+  desenhar(null);
   f.addEventListener("submit", e => {
     e.preventDefault(); erro.textContent = "";
     const qtd = num(f["calc-qtd"].value), ah = num(f["calc-ah"].value), consumo = num(f["calc-consumo"].value);
-    if (qtd === null || ah === null || consumo === null) { erro.textContent = "Preencha todos os campos com números (zero ou maior)."; res.innerHTML = ""; return; }
-    if (consumo === 0) { erro.textContent = "O consumo deve ser maior que zero."; res.innerHTML = ""; return; }
-    res.innerHTML = "";
-    [50, 70, 90, 100].forEach(p => {
-      const tempo = horas(qtd * ah * (p / 100) / consumo), card = document.createElement("div");
-      card.className = "calc-card";
-      card.innerHTML = `<span>Autonomia ${p}%:</span><strong>${tempo}</strong><button type="button">Copiar</button>`;
-      card.querySelector("button").addEventListener("click", ev => copiar(`Autonomia ${p}%: ${tempo}`, ev.currentTarget));
-      res.appendChild(card);
-    });
+    if (qtd === null || ah === null || consumo === null) { erro.textContent = "Preencha todos os campos com números (zero ou maior)."; desenhar(null); return; }
+    if (consumo === 0) { erro.textContent = "O consumo deve ser maior que zero."; desenhar(null); return; }
+    desenhar(Object.fromEntries([50, 70, 90, 100].map(p => [p, horas(qtd * ah * (p / 100) / consumo)])));
   });
 })();
