@@ -39,6 +39,8 @@ ol{padding-left:20px;font-size:14px;color:var(--suave)}
 <div id="qr"></div>
 <p>Sem câmera? Digite esta chave no app:</p><code id="chave"></code>
 <form id="f">
+<label for="senha">Crie uma senha (mínimo 10 caracteres, com letras e números)</label><input id="senha" type="password" autocomplete="new-password" minlength="10" required>
+<label for="senha2">Repita a senha</label><input id="senha2" type="password" autocomplete="new-password" required>
 <label for="cod">Código do app</label><input id="cod" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required>
 <p class="erro" id="erro" role="alert"></p>
 <button>Ativar e entrar</button>
@@ -60,8 +62,10 @@ const t=new URLSearchParams(location.search).get("t")||"";
 })();
 const f=document.getElementById("f"),erro=document.getElementById("erro");
 f.addEventListener("submit",async e=>{
-  e.preventDefault();erro.textContent="";const b=f.querySelector("button");b.disabled=true;
-  const r=await fetch("/api/auth/ativar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({t,codigo:f.cod.value})}),j=await r.json();
+  e.preventDefault();erro.textContent="";
+  if(f.senha.value!==f.senha2.value){erro.textContent="As senhas não são iguais.";return}
+  const b=f.querySelector("button");b.disabled=true;
+  const r=await fetch("/api/auth/ativar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({t,senha:f.senha.value,codigo:f.cod.value})}),j=await r.json();
   if(r.ok){location.replace("/");return}
   erro.textContent=j.erro||"Não foi possível ativar.";f.cod.value="";b.disabled=false;
 });

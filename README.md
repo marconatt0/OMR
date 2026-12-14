@@ -24,7 +24,9 @@ Para gerá-los a partir do KML do Google My Maps: `python3 -c "import regionais,
 
 ## Login (Microsoft Authenticator)
 
-O site só abre com e-mail autorizado + código de 6 dígitos (TOTP) do Microsoft Authenticator (serve também Google/Oracle).
+O site só abre com e-mail autorizado + senha + código de 6 dígitos (TOTP) do Microsoft Authenticator (serve também Google/Oracle).
+Cada pessoa tem um papel: `admin`, `infra` ou `tecnico` (escolhido pelo administrador ao aprovar o pedido ou ao gerar o link em `/admin`; `/admin` também troca o papel depois). O papel vai no cookie (`r`) e aparece em `window.omrPapel`; o que cada papel libera ainda será definido.
+Quem já tinha cadastro sem senha cria a senha no próximo login (`/senha`); o papel dele é `admin` se o e-mail estiver em `OMR_EMAILS`.
 `netlify/edge-functions/proteger.mjs` barra tudo sem sessão; `netlify/functions/auth.mjs` cuida do cadastro e do login.
 
 Variáveis no Netlify (Site configuration → Environment variables):

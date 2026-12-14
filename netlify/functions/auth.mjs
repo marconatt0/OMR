@@ -1,11 +1,13 @@
-// Login do OMR: e-mail autorizado + código de 6 dígitos do app autenticador (Microsoft Authenticator).
-// Rotas (todas em /api/auth/): convite, redefinir (só o administrador), ativar (1º acesso), entrar, sair.
+// Login do OMR: e-mail autorizado + senha + código de 6 dígitos do app autenticador (Microsoft Authenticator), com papel (admin, infra, técnico).
+// Rotas (todas em /api/auth/): convite, redefinir, papel (só o administrador), solicitar, aprovar, ativar (1º acesso), entrar, senha, eu, sair.
 // Variáveis no Netlify: OMR_EMAILS, OMR_SESSAO_SEGREDO, OMR_ADMIN_TOKEN, OMR_SESSAO_HORAS (opcional, padrão 8),
 // OMR_ADMIN_EMAIL (recebe os pedidos de acesso), OMR_DOMINIOS (quem pode pedir; padrão @claro.com.br) e SMTP_* (ver shared/email.mjs).
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { assinar, ler, normalizar, permitido } from "../shared/sessao.mjs";
+import { assinar, cookieDe, ler, normalizar, permitido } from "../shared/sessao.mjs";
 import { conferir, novoSegredo, uri } from "../shared/totp.mjs";
 import { enviar } from "../shared/email.mjs";
+import { PAPEIS, papelValido } from "../shared/papeis.mjs";
+import { conferirSenha, fazerHash, validarSenha } from "../shared/senha.mjs";
 
 export const config = { path: "/api/auth/*" };
 
@@ -16,7 +18,7 @@ const erro = (msg, status = 400) => json({ erro: msg }, status);
 const sha = t => createHash("sha256").update(t).digest("hex");
 
 // armazenamento: Netlify Blobs (em teste local, memória: OMR_ARMAZEM_MEMORIA=1)
-const memoria = new Map();
+const memoria = globalThis.__omrMemoria ??= new Map();     // só usado em teste local (OMR_ARMAZEM_MEMORIA)
 async function armazem(nome) {
   if (process.env.OMR_ARMAZEM_MEMORIA) {
     return { get: async k => memoria.get(nome + k) ?? null, setJSON: async (k, v) => void memoria.set(nome + k, structuredClone(v)), delete: async k => void memoria.delete(nome + k) };
@@ -50,12 +52,17 @@ function ehAdmin(token) {
 const aprovado = async email => !!(await (await armazem("aprovados")).get(sha(email), { type: "json" }));
 const liberado = async email => permitido(email, env("OMR_EMAILS")) || (permitido(email, "@" + String(email).split("@")[1]) && await aprovado(email));
 
-async function cookieSessao(email) {
+// papel da pessoa: o gravado no cadastro; quem entrou antes dos papéis existirem (sem papel) é admin se estiver na OMR_EMAILS
+const papelDe = (email, u) => papelValido(u?.role) ? u.role : (permitido(email, env("OMR_EMAILS")) ? "admin" : "tecnico");
+
+// r = papel, s = 1 (senha definida) ou 0 (precisa definir a senha antes de usar o site)
+async function cookieSessao(email, papel, comSenha = true) {
   const horas = Number(env("OMR_SESSAO_HORAS")) || 8;
   const a = permitido(email, env("OMR_EMAILS")) ? 0 : 1;      // a=1: entrou por aprovação (o edge não lê o armazenamento)
-  const t = await assinar({ t: "sessao", e: email, a, x: Math.floor(Date.now() / 1000) + horas * 3600 }, env("OMR_SESSAO_SEGREDO"));
+  const t = await assinar({ t: "sessao", e: email, a, r: papel, s: comSenha ? 1 : 0, x: Math.floor(Date.now() / 1000) + horas * 3600 }, env("OMR_SESSAO_SEGREDO"));
   return `omr_sessao=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${horas * 3600}`;
 }
+const sessaoDe = async req => { const s = await ler(cookieDe(req, "omr_sessao"), env("OMR_SESSAO_SEGREDO")); return s?.t === "sessao" ? s : null; };
 
 // 5 erros seguidos bloqueiam o e-mail por 15 minutos
 async function bloqueado(email) {
@@ -78,13 +85,14 @@ const gravar = async (email, u) => (await armazem("usuarios")).setJSON(sha(email
 async function convite(corpo, req) {
   if (!ehAdmin(corpo.admin)) return erro("Token de administrador inválido.", 403);
   const email = normalizar(corpo.email);
+  if (!papelValido(corpo.papel)) return erro("Escolha o papel (admin, infra ou técnico).", 400);
   if (!(await liberado(email))) return erro("Esse e-mail não está em OMR_EMAILS nem teve pedido aprovado.", 400);
   const u = await usuario(email);
   if (u?.ativo) return erro("Essa pessoa já cadastrou o celular. Para trocar de celular, use Redefinir.", 409);
-  return json({ link: await linkConvite(email, req), expira: "48 horas" });
+  return json({ link: await linkConvite(email, req, corpo.papel), expira: "48 horas" });
 }
 
-const linkConvite = async (email, req) => new URL("/ativar?t=" + await assinar({ t: "convite", e: email, x: Math.floor(Date.now() / 1000) + 48 * 3600 }, env("OMR_SESSAO_SEGREDO")), req.url).href;
+const linkConvite = async (email, req, papel) => new URL("/ativar?t=" + await assinar({ t: "convite", e: email, r: papel, x: Math.floor(Date.now() / 1000) + 48 * 3600 }, env("OMR_SESSAO_SEGREDO")), req.url).href;
 
 // a pessoa pede acesso: o administrador recebe um e-mail com o link de aprovação
 async function solicitar(corpo, req) {
@@ -113,13 +121,14 @@ async function aprovar(req, corpo) {
   if (!c || c.t !== "aprovar") return erro("Link inválido ou vencido.", 403);
   if (req.method === "GET") return json({ nome: c.n, email: c.e });
   if (!ehAdmin(corpo.admin)) return erro("Token de administrador inválido.", 403);
+  if (!papelValido(corpo.papel)) return erro("Escolha o papel da pessoa antes de aprovar.", 400);
   if ((await usuario(c.e))?.ativo) return erro("Essa pessoa já tem o celular cadastrado.", 409);
-  await (await armazem("aprovados")).setJSON(sha(c.e), { em: Date.now() });
+  await (await armazem("aprovados")).setJSON(sha(c.e), { em: Date.now(), papel: corpo.papel });
   try {
     await enviar({ para: c.e, assunto: "OMR: acesso aprovado",
-      texto: `Olá, ${c.n}.\n\nSeu acesso ao OMR foi aprovado. Para cadastrar o celular, abra o link abaixo (vale 48 horas e só funciona uma vez) e escaneie o QR code com o Microsoft Authenticator (+ > Outra conta):\n\n${await linkConvite(c.e, req)}\n` });
+      texto: `Olá, ${c.n}.\n\nSeu acesso ao OMR foi aprovado. Para cadastrar o celular, abra o link abaixo (vale 48 horas e só funciona uma vez) e escaneie o QR code com o Microsoft Authenticator (+ > Outra conta) e crie a sua senha:\n\n${await linkConvite(c.e, req, corpo.papel)}\n` });
   } catch (e) { console.error("e-mail de aprovação falhou:", e.message); return erro("Aprovado, mas não consegui enviar o e-mail para a pessoa. Use /admin para gerar o link.", 502); }
-  return json({ ok: true, email: c.e });
+  return json({ ok: true, email: c.e, papel: corpo.papel });
 }
 
 async function redefinir(corpo) {
@@ -141,22 +150,66 @@ async function ativar(req, corpo) {
     return json({ email: c.e, segredo: u.segredo, uri: uri(c.e, u.segredo) });
   }
   if (!u || await bloqueado(c.e)) return erro("Abra o convite de novo.", 400);
+  const ruim = validarSenha(corpo.senha);
+  if (ruim) return erro(ruim, 400);
   const usado = conferir(u.segredo, corpo.codigo);
   if (usado === null) { await errou(c.e); return erro("Código errado. Confira o horário do celular e tente de novo.", 401); }
-  await gravar(c.e, { segredo: u.segredo, ativo: true, ultimo: usado });
+  const papel = papelValido(c.r) ? c.r : "tecnico";
+  await gravar(c.e, { ...u, ativo: true, ultimo: usado, hash: await fazerHash(corpo.senha), role: papel });
   await acertou(c.e);
-  return json({ ok: true }, 200, { "set-cookie": await cookieSessao(c.e) });
+  return json({ ok: true }, 200, { "set-cookie": await cookieSessao(c.e, papel) });
 }
 
 async function entrar(corpo) {
-  const email = normalizar(corpo.email), padrao = () => erro("E-mail ou código inválido.", 401);
+  const email = normalizar(corpo.email), padrao = () => erro("E-mail, senha ou código inválido.", 401);
   if (!(await liberado(email))) return padrao();
   if (await bloqueado(email)) return erro("Muitas tentativas. Aguarde 15 minutos.", 429);
-  const u = await usuario(email), usado = u?.ativo ? conferir(u.segredo, corpo.codigo, u.ultimo) : null;
-  if (usado === null) { await errou(email); return padrao(); }
-  await gravar(email, { segredo: u.segredo, ativo: true, ultimo: usado });
+  const u = await usuario(email);
+  let usado = null, senhaOk = false;
+  if (u?.ativo) {
+    usado = conferir(u.segredo, corpo.codigo, u.ultimo);
+    senhaOk = u.hash ? await conferirSenha(corpo.senha, u.hash) : true;        // quem entrou antes das senhas existirem define a sua no 1º acesso
+  }
+  if (usado === null || !senhaOk) { await errou(email); return padrao(); }
+  await gravar(email, { ...u, ultimo: usado });
   await acertou(email);
-  return json({ ok: true }, 200, { "set-cookie": await cookieSessao(email) });
+  return json({ ok: true, definirSenha: !u.hash }, 200, { "set-cookie": await cookieSessao(email, papelDe(email, u), !!u.hash) });
+}
+
+// trocar a senha (ou definir a primeira, para quem não tinha): precisa estar com a sessão aberta
+async function senha(req, corpo) {
+  const sessao = await sessaoDe(req);
+  if (!sessao) return erro("Entre primeiro.", 401);
+  const u = await usuario(sessao.e);
+  if (!u?.ativo) return erro("Entre primeiro.", 401);
+  if (u.hash) {
+    if (await bloqueado(sessao.e)) return erro("Muitas tentativas. Aguarde 15 minutos.", 429);
+    if (!(await conferirSenha(corpo.atual, u.hash))) { await errou(sessao.e); return erro("A senha atual está incorreta.", 401); }
+  }
+  const ruim = validarSenha(corpo.nova);
+  if (ruim) return erro(ruim, 400);
+  await gravar(sessao.e, { ...u, hash: await fazerHash(corpo.nova) });
+  await acertou(sessao.e);
+  return json({ ok: true }, 200, { "set-cookie": await cookieSessao(sessao.e, papelDe(sessao.e, u), true) });
+}
+
+// o administrador troca o papel de alguém que já tem cadastro
+async function papel(corpo) {
+  if (!ehAdmin(corpo.admin)) return erro("Token de administrador inválido.", 403);
+  if (!papelValido(corpo.papel)) return erro("Escolha o papel (admin, infra ou técnico).", 400);
+  const email = normalizar(corpo.email), u = await usuario(email), ap = await (await armazem("aprovados")).get(sha(email), { type: "json" });
+  if (!u && !ap) return erro("Essa pessoa ainda não tem cadastro. Gere um link de cadastro com o papel desejado.", 404);
+  if (u) await gravar(email, { ...u, role: corpo.papel });
+  if (ap) await (await armazem("aprovados")).setJSON(sha(email), { ...ap, papel: corpo.papel });
+  return json({ ok: true, aviso: "Quem já está com o site aberto passa a ter o novo papel no próximo login (até 8 horas)." });
+}
+
+async function eu(req) {
+  const sessao = await sessaoDe(req);
+  if (!sessao) return erro("Entre primeiro.", 401);
+  const u = await usuario(sessao.e);
+  const p = papelDe(sessao.e, u);
+  return json({ email: sessao.e, papel: p, papelRotulo: PAPEIS[p], temSenha: !!u?.hash });
 }
 
 export default async function (req) {
@@ -164,6 +217,7 @@ export default async function (req) {
   const rota = new URL(req.url).pathname.replace(/\/+$/, "").split("/").pop();
   if (rota === "ativar" && req.method === "GET") return ativar(req, {});
   if (rota === "aprovar" && req.method === "GET") return aprovar(req, {});
+  if (rota === "eu" && req.method === "GET") return eu(req);
   if (req.method !== "POST") return erro("Método não permitido.", 405);
   let corpo = {};
   try { corpo = await req.json(); } catch { return erro("Pedido inválido."); }
@@ -174,6 +228,8 @@ export default async function (req) {
     case "aprovar": return aprovar(req, corpo);
     case "ativar": return ativar(req, corpo);
     case "entrar": return entrar(corpo);
+    case "senha": return senha(req, corpo);
+    case "papel": return papel(corpo);
     case "sair": return json({ ok: true }, 200, { "set-cookie": "omr_sessao=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
     default: return erro("Rota inexistente.", 404);
   }

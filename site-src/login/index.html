@@ -29,9 +29,10 @@ ol{padding-left:20px;font-size:14px;color:var(--suave)}
 <main>
 <div class="marca"><img src="/logo_claro.png" alt="Claro"> OMR</div>
 <h1>Entrar</h1>
-<p>Use o e-mail cadastrado e o código de 6 dígitos do Microsoft Authenticator.</p>
+<p>Use o e-mail cadastrado, a sua senha e o código de 6 dígitos do Microsoft Authenticator.</p>
 <form id="f" autocomplete="on">
 <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required>
+<label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
 <label for="cod">Código do app</label><input id="cod" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required>
 <p class="erro" id="erro" role="alert"></p>
 <button>Entrar</button>
@@ -43,10 +44,10 @@ try{document.getElementById("email").value=localStorage.getItem("omr_email")||""
 f.addEventListener("submit",async e=>{
   e.preventDefault();erro.textContent="";const b=f.querySelector("button");b.disabled=true;
   try{
-    const r=await fetch("/api/auth/entrar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:f.email.value,codigo:f.cod.value})});
+    const r=await fetch("/api/auth/entrar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:f.email.value,senha:f.senha.value,codigo:f.cod.value})});
     const j=await r.json();
-    if(r.ok){try{localStorage.setItem("omr_email",f.email.value)}catch(e){}location.replace("/");return}
-    erro.textContent=j.erro||"Não foi possível entrar.";f.cod.value="";
+    if(r.ok){try{localStorage.setItem("omr_email",f.email.value)}catch(e){}location.replace(j.definirSenha?"/senha":"/");return}
+    erro.textContent=j.erro||"Não foi possível entrar.";f.cod.value="";f.senha.value="";
   }catch(x){erro.textContent="Sem conexão. Tente de novo."}
   b.disabled=false;
 });

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>OMR · Senha</title>
+<style>
+:root{--vermelho:#DA291C;--texto:#1f1f1e;--fundo:#f6f5f2;--cartao:#fff;--linha:#d9d7cf;--suave:#5f5e5a}
+@media (prefers-color-scheme:dark){:root{--texto:#f1efe8;--fundo:#181817;--cartao:#222221;--linha:#3a3a38;--suave:#b4b2a9}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--fundo);color:var(--texto);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:380px;background:var(--cartao);border:1px solid var(--linha);border-radius:14px;padding:24px}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-bottom:16px}
+.marca img{height:30px;background:var(--vermelho);padding:4px 8px;border-radius:6px}
+h1{font-size:18px;margin:0 0 6px}p{margin:6px 0 12px;color:var(--suave);font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--texto)}
+input[inputmode=numeric]{letter-spacing:.3em;font-size:20px;text-align:center}
+button{width:100%;margin-top:16px;font:inherit;font-weight:700;padding:11px;border:0;border-radius:8px;background:var(--vermelho);color:#fff;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.erro{color:#b3261e;font-size:14px;min-height:20px;margin:10px 0 0}.ok{color:#1b7a3a}
+code{display:block;word-break:break-all;background:var(--fundo);border:1px solid var(--linha);border-radius:8px;padding:8px;font-size:13px;margin:6px 0}
+#qr{display:grid;place-items:center;background:#fff;border-radius:8px;padding:10px;margin:8px 0}
+ol{padding-left:20px;font-size:14px;color:var(--suave)}
+</style>
+</head>
+<body>
+<main>
+<div class="marca"><img src="/logo_claro.png" alt="Claro"> OMR</div>
+<h1 id="tit">Senha</h1>
+<p id="msg">Carregando…</p>
+<form id="f" hidden>
+<div id="atual-box"><label for="atual">Senha atual</label><input id="atual" type="password" autocomplete="current-password"></div>
+<label for="nova">Nova senha (mínimo 10 caracteres, com letras e números)</label><input id="nova" type="password" autocomplete="new-password" minlength="10" required>
+<label for="nova2">Repita a nova senha</label><input id="nova2" type="password" autocomplete="new-password" required>
+<p class="erro" id="erro" role="alert"></p>
+<button>Salvar senha</button>
+</form>
+<p style="margin-top:14px"><a href="/">Voltar ao site</a></p>
+<script>
+const f=document.getElementById("f"),erro=document.getElementById("erro"),msg=document.getElementById("msg");let tem=false;
+(async()=>{
+  const r=await fetch("/api/auth/eu",{cache:"no-store"});
+  if(!r.ok){location.replace("/login");return}
+  const j=await r.json();tem=j.temSenha;
+  document.getElementById("tit").textContent=tem?"Alterar senha":"Crie a sua senha";
+  msg.textContent=tem?j.email:"Agora o login pede senha. Crie a sua para continuar ("+j.email+").";
+  document.getElementById("atual-box").hidden=!tem;document.getElementById("atual").required=tem;
+  f.hidden=false;
+})();
+f.addEventListener("submit",async e=>{
+  e.preventDefault();erro.textContent="";
+  if(f.nova.value!==f.nova2.value){erro.textContent="As senhas não são iguais.";return}
+  const b=f.querySelector("button");b.disabled=true;
+  const r=await fetch("/api/auth/senha",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({atual:f.atual.value,nova:f.nova.value})}),j=await r.json();
+  if(r.ok){location.replace("/");return}
+  erro.textContent=j.erro||"Não foi possível salvar.";b.disabled=false;
+});
+</script>
+</main>
+</body>
+</html>

@@ -23,6 +23,7 @@ button:disabled{opacity:.6;cursor:wait}
 code{display:block;word-break:break-all;background:var(--fundo);border:1px solid var(--linha);border-radius:8px;padding:8px;font-size:13px;margin:6px 0}
 #qr{display:grid;place-items:center;background:#fff;border-radius:8px;padding:10px;margin:8px 0}
 ol{padding-left:20px;font-size:14px;color:var(--suave)}
+select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--texto)}
 </style>
 </head>
 <body>
@@ -31,6 +32,7 @@ ol{padding-left:20px;font-size:14px;color:var(--suave)}
 <h1>Aprovar acesso</h1>
 <p id="quem">Carregando…</p>
 <form id="f" hidden>
+<label for="papel">Papel da pessoa</label><select id="papel" required><option value="">Escolha…</option><option value="admin">Admin</option><option value="infra">Infra</option><option value="tecnico">Técnico</option></select>
 <label for="adm">Token de administrador</label><input id="adm" type="password" autocomplete="off" required>
 <p class="erro" id="erro" role="alert"></p>
 <button>Aprovar e enviar o link de cadastro</button>
@@ -46,8 +48,8 @@ const t=new URLSearchParams(location.search).get("t")||"",f=document.getElementB
 })();
 f.addEventListener("submit",async e=>{
   e.preventDefault();erro.textContent="";const b=f.querySelector("button");b.disabled=true;
-  const r=await fetch("/api/auth/aprovar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({t,admin:f.adm.value})}),j=await r.json();
-  if(r.ok){f.hidden=true;const p=document.getElementById("feito");p.hidden=false;p.textContent="Aprovado. O link de cadastro foi enviado para "+j.email+".";return}
+  const r=await fetch("/api/auth/aprovar",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({t,admin:f.adm.value,papel:f.papel.value})}),j=await r.json();
+  if(r.ok){f.hidden=true;const p=document.getElementById("feito");p.hidden=false;p.textContent="Aprovado como "+f.papel.options[f.papel.selectedIndex].text+". O link de cadastro foi enviado para "+j.email+".";return}
   erro.textContent=j.erro||"Erro.";b.disabled=false;
 });
 </script>

@@ -73,3 +73,11 @@ document.getElementById("sair")?.addEventListener("click", async e => {
     desenhar(Object.fromEntries([50, 70, 90, 100].map(p => [p, horas(qtd * ah * (p / 100) / consumo)])));
   });
 })();
+
+// Quem está logado e com qual papel (aparece no topo do menu hambúrguer; window.omrPapel fica disponível para a tela)
+fetch("/api/auth/eu", {cache: "no-store"}).then(r => r.ok ? r.json() : null).then(j => {
+  if (!j) return;
+  window.omrPapel = j.papel;
+  const eu = document.getElementById("hamb-eu");
+  if (eu) { eu.textContent = `${j.email} · ${j.papelRotulo}`; eu.hidden = false; }
+}).catch(() => {});

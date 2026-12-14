@@ -5,6 +5,10 @@ export default async (req, context) => {
   const s = await ler(cookieDe(req, "omr_sessao"), Netlify.env.get("OMR_SESSAO_SEGREDO"));
   // e-mail da lista: tirar da OMR_EMAILS derruba a sessão. Quem entrou por aprovação (a=1) vale até o cookie vencer
   if (s && s.t === "sessao" && (s.a === 1 || permitido(s.e, Netlify.env.get("OMR_EMAILS")))) {
+    // sem senha definida (cadastro antigo): só a página /senha abre, até a pessoa criar a senha
+    if (s.s === 0 && !/^\/senha\/?$/.test(new URL(req.url).pathname)) {
+      return (req.headers.get("accept") || "").includes("text/html") ? Response.redirect(new URL("/senha", req.url), 302) : new Response("Defina sua senha", { status: 403 });
+    }
     const r = await context.next();
     r.headers.set("cache-control", "private, no-store");
     return r;
