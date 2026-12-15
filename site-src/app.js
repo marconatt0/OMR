@@ -117,4 +117,11 @@ document.getElementById("tema")?.addEventListener("click", () => {
   document.documentElement.dataset.theme = novo;
   try { localStorage.setItem("omr_tema", novo); } catch (e) {}
   window.dispatchEvent(new Event("omr-tema"));
+  marcarTema();
 });
+function marcarTema() {
+  const escuro = document.documentElement.dataset.theme === "dark", b = document.getElementById("tema");
+  if (b) { b.setAttribute("aria-pressed", String(escuro)); b.setAttribute("aria-label", escuro ? "Tema escuro ligado. Mudar para claro" : "Tema claro ligado. Mudar para escuro"); }
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = escuro ? "#181817" : "#f3f3f1";
+}
+marcarTema();
