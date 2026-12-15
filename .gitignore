@@ -8,3 +8,4 @@ mapa/dados/
 dist/
 node_modules/
 .netlify/
+graphify-out/
