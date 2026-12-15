@@ -1,9 +1,3 @@
-"""
-Monta a pasta dist/ (o site para o Netlify): site-src/ + o mapa com os dados.
-Os dados da empresa (mapa/*.json, mapa/dados/) não vão para o GitHub, então este script roda na SUA máquina
-e o dist/ sai daqui direto para o Netlify (netlify deploy). Sem os dados, o mapa sai só com as cidades.
-Uso:  python3 build_site.py
-"""
 import shutil
 import sys
 from pathlib import Path
