@@ -4,15 +4,24 @@ Site interno para acompanhar os sites da rede no RS. Ele reúne um mapa por regi
 
 ## O que tem
 
-- **Mapa do RS** dividido em 8 regionais, com um pino por site. É possível filtrar por regional, por equipamento (por exemplo gerador, bateria, ar-condicionado, UPS, GPON e monosite) e por faixa de autonomia. Há também pesquisa de site, ficha do site e um mapa de calor da autonomia por regional.
+- **Mapa do RS** (cada site aparece como um pino, e as regionais têm cores próprias) dividido em 8 regionais, com um pino por site. É possível filtrar por regional, por equipamento (por exemplo gerador, bateria, ar-condicionado, UPS, GPON e monosite) e por faixa de autonomia. Há também pesquisa de site, ficha do site e um mapa de calor da autonomia por regional.
 - **Relatórios** de autonomia por regional e por cidade, com gráficos que podem ser baixados em imagem.
 - **Cálculo de autonomia de bateria**, mostrando o tempo estimado para diferentes níveis de carga.
 - **MOS**, com a lista de pendências dos sites, que pode ser atualizada a partir de uma nova planilha.
 - **Home / Chamados**, área ainda em construção.
 
-## Acesso
+## Acesso com autenticador
 
-O site é protegido. Cada pessoa pede acesso, o administrador aprova e define o papel, e o login usa e-mail, senha e um código gerado pelo aplicativo autenticador no celular. A sessão expira depois de algumas horas.
+O site só abre para quem foi autorizado. O login combina três coisas: e-mail, senha e um código de 6 dígitos que muda a cada 30 segundos, gerado no celular pelo **Microsoft Authenticator** (também funciona com Google Authenticator e apps parecidos).
+
+Como a pessoa entra pela primeira vez:
+
+1. Ela pede acesso informando nome e e-mail da empresa.
+2. O administrador recebe o pedido por e-mail, escolhe o papel dela e aprova.
+3. A pessoa recebe um e-mail com um link de cadastro, escaneia o QR code no aplicativo (adicionando uma conta do tipo "Outra conta") e cria a senha.
+4. A partir daí, entra com e-mail, senha e o código do aplicativo.
+
+Algumas regras de segurança: depois de várias tentativas erradas o acesso é bloqueado por um tempo, a sessão expira depois de algumas horas, e quem trocar de celular pede ao administrador para refazer o cadastro.
 
 | Papel | O que vê | Edita |
 |---|---|---|
