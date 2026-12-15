@@ -248,16 +248,20 @@ def _css():
     claro = "".join(f".chao-regionais .mapa .cidades path.reg-{s}{{fill:{_misturar(c, '#FFFFFF', CLARO_NO_CLARO)}}}"
                     f".quad.reg-{s}{{background:{_misturar(c, '#FFFFFF', CLARO_NO_CLARO)};border-color:{c}}}"
                     for s, (_, c) in REGIONAIS.items())
-    escuro = "".join(f".chao-regionais .mapa .cidades path.reg-{s}{{fill:{_misturar(c, '#1F1F1E', CLARO_NO_ESCURO)}}}"
-                     f".quad.reg-{s}{{background:{_misturar(c, '#1F1F1E', CLARO_NO_ESCURO)}}}"
-                     for s, (_, c) in REGIONAIS.items())
+    def escuro(pre):          # o mesmo conjunto de regras do tema escuro, com um prefixo (tema escolhido na página ou preferência do sistema)
+        return "".join(f"{pre}.chao-regionais .mapa .cidades path.reg-{s}{{fill:{_misturar(c, '#1F1F1E', CLARO_NO_ESCURO)}}}"
+                       f"{pre}.quad.reg-{s}{{background:{_misturar(c, '#1F1F1E', CLARO_NO_ESCURO)}}}"
+                       for s, (_, c) in REGIONAIS.items())
+    DK = ':root[data-theme="dark"] '
     return f"""
 {claro}
-@media (prefers-color-scheme:dark){{{escuro}}}
+@media (prefers-color-scheme:dark){{{escuro(':root:not([data-theme="light"]) ')}}}
+{escuro(DK)}
 .chao-regionais .mapa .cidades path{{stroke-opacity:.45}}
 .mapa .divisas{{fill:none;stroke:#5F5E5A;stroke-width:1.4;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}}
 .mapa .siglas text{{fill:#2C2C2A;font-weight:700;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:#fff;stroke-linejoin:round;pointer-events:none;letter-spacing:.04em}}
-@media (prefers-color-scheme:dark){{.mapa .divisas{{stroke:#B4B2A9}}.mapa .siglas text{{fill:#F1EFE8;stroke:#1F1F1E}}}}
+@media (prefers-color-scheme:dark){{:root:not([data-theme="light"]) .mapa .divisas{{stroke:#B4B2A9}}:root:not([data-theme="light"]) .mapa .siglas text{{fill:#F1EFE8;stroke:#1F1F1E}}}}
+{DK}.mapa .divisas{{stroke:#B4B2A9}}{DK}.mapa .siglas text{{fill:#F1EFE8;stroke:#1F1F1E}}
 .mapa.perto .siglas{{display:none}}
 .chao-botoes{{display:inline-flex;border:1px solid var(--linha);border-radius:999px;padding:2px;gap:2px;margin:0 0 8px;font-size:13px}}
 .chao-botoes button{{font:inherit;border:0;background:none;color:var(--text-secondary);padding:4px 12px;border-radius:999px;cursor:pointer}}

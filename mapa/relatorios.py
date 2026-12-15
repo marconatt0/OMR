@@ -275,12 +275,16 @@ def busca_site(id_):
             f'<datalist id="{id_}-lista"></datalist><span class="busca-aviso" aria-live="polite"></span></form>')
 
 
-ZOOM_BOTOES = ('<div class="zoom"><button type="button" data-zoom="mais" title="Aproximar">+</button>'
+ICONE_TRAVADO = ('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/>'
+                 '<path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>')
+ZOOM_BOTOES = ('<div class="zoom"><button type="button" data-zoom="trava" aria-pressed="true" title="Zoom travado: clique para liberar"></button>'
+               '<button type="button" data-zoom="mais" title="Aproximar">+</button>'
                '<button type="button" data-zoom="menos" title="Afastar">−</button>'
                '<button type="button" data-zoom="inteiro" title="Ver o RS inteiro">RS</button>'
                '<button type="button" class="info grande" aria-label="Como usar o mapa" data-dica="Rodinha do mouse (ou dois dedos '
-               'no celular) aproxima e afasta. Arraste para andar e dê clique duplo para ampliar um ponto. De perto, aparecem os '
-               'nomes das cidades.">?</button></div>')
+               'no celular) aproxima e afasta, mas só com o zoom liberado: o cadeado começa travado e deixa a página rolar sem mexer no mapa. '
+               'Liberado, arraste para andar e dê clique duplo para ampliar um ponto. De perto, aparecem os nomes das cidades. '
+               'O botão RS volta para o estado inteiro.">?</button></div>')
 
 
 def _mil(n):
@@ -464,7 +468,7 @@ RELATORIO_JS = """
         if (p.dataset.dica0 === undefined) p.dataset.dica0 = p.dataset.dica;
         const c = calorCidade[p.dataset.dica0.split(" · ")[0]];
         p.style.fill = on ? (c ? corCalor(c.v) : "#E4E3DD") : "";
-        p.dataset.dica = on && c ? p.dataset.dica0.replace(/ · \d+ chamados?/, "") + ` · ${c.n} de ${c.q} sites com menos de 4h (${pct(c.n, c.q)}%)` : p.dataset.dica0;
+        p.dataset.dica = on && c ? p.dataset.dica0.replace(/ · \\d+ chamados?/, "") + ` · ${c.n} de ${c.q} sites com menos de 4h (${pct(c.n, c.q)}%)` : p.dataset.dica0;
       });
     };
     grupoChao.addEventListener("click", e => { const b = e.target.closest("[data-chao]"); if (b) calorLigado(b.dataset.chao === "calor"); });
@@ -579,7 +583,10 @@ DICA_JS = """
 })();
 """
 
-ZOOM_JS = """
+ICONE_LIVRE = ('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/>'
+               '<path d="M8 11V8a4 4 0 0 1 7.5-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>')
+
+ZOOM_JS = "const ICONE_TRAVADO_JS = " + json.dumps(ICONE_TRAVADO) + ", ICONE_LIVRE_JS = " + json.dumps(ICONE_LIVRE) + ";" + """
 document.addEventListener("click", e => {
   const caixa = document.getElementById("dica"), botao = e.target.closest(".info");
   if (!caixa) return;
@@ -619,10 +626,30 @@ document.querySelectorAll("svg.mapa").forEach(svg => {
     const p = cx === undefined ? {x: vb[0] + vb[2] / 2, y: vb[1] + vb[3] / 2} : ponto(cx, cy);
     aplicar([p.x - (p.x - vb[0]) * f, p.y - (p.y - vb[1]) * f, vb[2] * f, vb[3] * f]);
   }
-  svg.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.25 : 0.8, e.clientX, e.clientY); }, {passive: false});
-  svg.addEventListener("dblclick", e => { e.preventDefault(); zoom(0.5, e.clientX, e.clientY); });
+  // trava de zoom: travado (padrão), a rodinha rola a página, o toque não mexe no mapa e + / − / arrastar ficam desligados
+  // (o botão RS e a pesquisa de site continuam funcionando). A escolha fica salva neste navegador.
+  const ICONES = {travado: ICONE_TRAVADO_JS, livre: ICONE_LIVRE_JS};
+  const botaoTrava = caixa.querySelector('[data-zoom="trava"]');
+  let travado = true;
+  try { travado = localStorage.getItem("omr_zoom_travado") !== "0"; } catch (e) {}
+  function mostrarTrava() {
+    svg.classList.toggle("zoom-travado", travado);
+    caixa.querySelectorAll('[data-zoom="mais"],[data-zoom="menos"]').forEach(b => { b.disabled = travado; });
+    if (!botaoTrava) return;
+    botaoTrava.setAttribute("aria-pressed", String(travado));
+    botaoTrava.setAttribute("aria-label", travado ? "Zoom travado. Clique para liberar" : "Zoom liberado. Clique para travar");
+    botaoTrava.title = travado ? "Zoom travado: clique para liberar" : "Zoom liberado: clique para travar";
+    botaoTrava.innerHTML = travado ? ICONES.travado : ICONES.livre;
+  }
+  if (botaoTrava) botaoTrava.addEventListener("click", () => {
+    travado = !travado; mostrarTrava();
+    try { localStorage.setItem("omr_zoom_travado", travado ? "1" : "0"); } catch (e) {}
+  });
+  mostrarTrava();
+  svg.addEventListener("wheel", e => { if (travado) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.25 : 0.8, e.clientX, e.clientY); }, {passive: false});
+  svg.addEventListener("dblclick", e => { if (travado) return; e.preventDefault(); zoom(0.5, e.clientX, e.clientY); });
   const dedos = new Map(); let antes = null;
-  svg.addEventListener("pointerdown", e => { svg.setPointerCapture(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); antes = null; });
+  svg.addEventListener("pointerdown", e => { if (travado) return; svg.setPointerCapture(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); antes = null; });
   svg.addEventListener("pointermove", e => {
     if (!dedos.has(e.pointerId)) return;
     const velho = dedos.get(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]);
@@ -638,7 +665,8 @@ document.querySelectorAll("svg.mapa").forEach(svg => {
   const soltar = e => { dedos.delete(e.pointerId); antes = null; if (!dedos.size) document.body.classList.remove("arrastando"); };
   svg.addEventListener("pointerup", soltar); svg.addEventListener("pointercancel", soltar);
   caixa.querySelectorAll("[data-zoom]").forEach(b => b.addEventListener("click", () => {
-    if (b.dataset.zoom === "inteiro") aplicar(inteiro.slice()); else zoom(b.dataset.zoom === "mais" ? 0.6 : 1.6);
+    if (b.dataset.zoom === "inteiro") aplicar(inteiro.slice());
+    else if (b.dataset.zoom !== "trava" && !travado) zoom(b.dataset.zoom === "mais" ? 0.6 : 1.6);
   }));
   const verdes = caixa.querySelector(".ver-verdes input");
   if (verdes) verdes.addEventListener("change", () => svg.classList.toggle("sem-verdes", !verdes.checked));
@@ -733,6 +761,7 @@ CSS = """
 --ceee:#3987e5;--rge:#d95926;--seq-1:#1c5cab;--seq-2:#2a78d6;--seq-3:#5598e7;--seq-4:#9ec5f4;--vazio:#2a2a28;--trilho:#262624;--contorno:#1a1a19;--pin:#f05a50;--verde:#5cb36a;--amarelo:#f2bd2c}}
 :root[data-theme="dark"]{--fundo:#111110;--surface-1:#1a1a19;--text-primary:#f0efec;--text-secondary:#c3c2b7;--linha:#33322f;
 --ceee:#3987e5;--rge:#d95926;--seq-1:#1c5cab;--seq-2:#2a78d6;--seq-3:#5598e7;--seq-4:#9ec5f4;--vazio:#2a2a28;--trilho:#262624;--contorno:#1a1a19;--pin:#f05a50;--verde:#5cb36a;--amarelo:#f2bd2c}
+:root[data-theme=dark]{color-scheme:dark}:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box}body{margin:0;background:var(--fundo);color:var(--text-primary);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .viz-root{max-width:1180px;margin:0 auto;padding:24px 16px 48px}
 h1{margin:0;font-size:26px}.voltar{display:inline-block;margin-bottom:10px;color:var(--text-secondary);font-size:14px;text-decoration:none}.voltar:hover{color:var(--text-primary)}.sub{margin:4px 0 20px;color:var(--text-secondary)}
@@ -746,7 +775,9 @@ h2{margin:0 0 12px;font-size:15px}
 .mapa{width:100%;max-height:560px;display:block}.mapa path{stroke:var(--contorno);stroke-width:.6}
 .mapa path:hover{stroke:var(--text-primary);stroke-width:1.5}
 .mapa path,.mapa circle{vector-effect:non-scaling-stroke}
-.mapa-caixa{position:relative}.mapa-caixa .mapa{touch-action:none;cursor:grab;user-select:none}.arrastando .mapa{cursor:grabbing}
+.mapa-caixa{position:relative}.mapa-caixa .mapa{touch-action:none;user-select:none}.mapa-caixa .mapa.zoom-travado{touch-action:auto}
+.mapa-caixa .mapa,.mapa-caixa .mapa *,.arrastando .mapa{cursor:default}
+.zoom button:disabled{opacity:.4;cursor:not-allowed}.zoom [data-zoom=trava]{display:flex;align-items:center;justify-content:center;padding:0}.zoom [data-zoom=trava][aria-pressed=true]{background:var(--text-primary);color:var(--surface-1)}
 .busca-site{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px}
 .busca-site label{font-size:14px;color:var(--text-secondary)}.busca-linha{display:flex;gap:6px;flex:1 1 260px;max-width:420px}
 .busca-site input{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--text-primary);text-transform:uppercase}

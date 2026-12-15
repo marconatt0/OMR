@@ -110,3 +110,11 @@ document.getElementById("sair")?.addEventListener("click", async e => {
     window.omrRotear && window.omrRotear();            // se a pessoa abriu direto uma aba que o papel não vê, volta para a home
   }).catch(() => {});
 })();
+
+// Tema claro/escuro: o botão do cabeçalho troca e guarda a escolha (o script no <head> aplica antes de a página aparecer)
+document.getElementById("tema")?.addEventListener("click", () => {
+  const novo = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = novo;
+  try { localStorage.setItem("omr_tema", novo); } catch (e) {}
+  window.dispatchEvent(new Event("omr-tema"));
+});

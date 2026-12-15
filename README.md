@@ -68,3 +68,8 @@ As edições ficam salvas no navegador de cada pessoa; "Atualizar planilha" mesc
 A planilha do MOS fica em `/privado/` e o servidor só entrega para `infra` e `admin`. O modo ensaio (menu hambúrguer, só admin) usa uma cópia
 separada dos dados da aba MOS e mostra os chamados de teste na Home; o que se edita nele não chega aos dados normais.
 Esconder abas na tela é só organização: o que é privado precisa ser barrado no servidor (`netlify/edge-functions/proteger.mjs`).
+
+## Tema e zoom do mapa
+
+- Botão sol/lua no cabeçalho alterna claro/escuro (guardado no navegador; por padrão segue o sistema). Vale também para as telas de login.
+- O mapa abre com o **zoom travado** (cadeado ao lado de +/−): a roda do mouse rola a página. Clique no cadeado para liberar zoom e arrastar; o botão RS e a pesquisa de site funcionam mesmo travado. O cursor é sempre uma seta sobre o mapa.
