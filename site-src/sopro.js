@@ -4,13 +4,13 @@
   const raiz = document.getElementById("sopro-app");
   if (!raiz) return;
   const C = window.SoproCalc, L = window.SoproLeitor;
-  const CAT = {Resolvido: "#2ECC71", Aberto: "#FFA500", Cancelado: "#95A5A6"}, SLA = {"NO PRAZO": "#2ECC71", "FORA DO PRAZO": "#E74C3C", "SEM SLA": "#BDC3C7"};
+  const CAT = {Resolvido: "#1F9D6B", Aberto: "#E8890C", Cancelado: "#8A94A0"}, SLA = {"NO PRAZO": "#1F9D6B", "FORA DO PRAZO": "#D64545", "SEM SLA": "#B4BBC4"};
   const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
   const DATAS = new Set(["Data", "Data Acionamento", "Data Fechamento", "Mês Abertura", "Mês Fechamento"]);
   const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
   const num = v => v === null || v === undefined || Number.isNaN(v) ? "" : v;
-  const barras = n => Math.max(320, 28 * n + 140);
+  const barras = n => Math.max(300, 26 * n + 90);
 
   // ---------- bibliotecas sob demanda
   const carregados = {};
@@ -32,15 +32,15 @@
     <div id="sp-avisos"></div>
     <div id="sp-corpo" hidden>
       <div class="sp-layout">
-        <aside class="sp-filtros"><details id="sp-det" open><summary>🎯 Funil de filtros</summary><div id="sp-funil"></div></details></aside>
+        <aside class="sp-filtros"><details id="sp-det" open><summary>Funil de filtros</summary><div id="sp-funil"></div></details></aside>
         <div class="sp-main">
           <p class="sp-nota" id="sp-ref"></p>
-          <div class="sp-acoes"><button type="button" class="sp-botao" id="sp-pdf">📄 Baixar resumo deste filtro (PDF)</button></div>
+          <div class="sp-acoes"><button type="button" class="sp-botao" id="sp-pdf">Baixar resumo deste filtro (PDF)</button></div>
           <div class="sp-abas" role="tablist"></div>
           <div id="sp-conteudo"></div>
         </div>
       </div>
-      <button type="button" class="sp-flutuante" id="sp-consultar" title="Ver se uma estação já tem chamado aberto">💬 <span>Consultar estação</span></button>
+      <button type="button" class="sp-flutuante" id="sp-consultar" title="Ver se uma estação já tem chamado aberto"><span>Consultar estação</span></button>
     </div>
     <div class="sp-chat" id="sp-chat" hidden>
       <div class="sp-chat-topo"><button type="button" id="sp-voltar" aria-label="Voltar ao painel">←</button><h2>Consultar Estação</h2></div>
@@ -49,7 +49,7 @@
     </div>`;
   const $ = id => document.getElementById(id);
   $("sp-det").open = innerWidth > 900;                       // no celular o funil de filtros começa fechado
-  const ABAS = [["geral", "📊 Visão Geral"], ["hist", "📈 Histórico de Resolução"], ["emp", "🏢 Eficiência por Empresa"], ["exec", "🧾 Resumo Executivo"], ["ninhos", "🐦 Ninhos na EV"], ["zel", "🌿 Zeladorias"]];
+  const ABAS = [["geral", "Visão Geral"], ["hist", "Histórico de Resolução"], ["emp", "Eficiência por Empresa"], ["exec", "Resumo Executivo"], ["ninhos", "Ninhos na EV"], ["zel", "Zeladorias"]];
   raiz.querySelector(".sp-abas").innerHTML = ABAS.map(([k, t]) => `<button type="button" role="tab" data-k="${k}">${t}</button>`).join("");
 
   // ---------- carregar planilha (Gmail ou envio manual)
@@ -60,7 +60,7 @@
       const extracao = C.dataDaExtracao(nome), hoje = new Date();
       D = {...r, nome, extracao, desconhecidos: C.statusDesconhecidos(r.rows), dataRef: extracao != null ? Math.floor(extracao / 864e5) * 864e5 : Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())};
       arquivoId++; chat = [];
-      $("sp-origem").innerHTML = origem === "gmail" ? `📬 Planilha mais recente do portal: <b>${esc(nome)}</b>. Para usar outra, escolha o arquivo.` : `Arquivo: <b>${esc(nome)}</b>`;
+      $("sp-origem").innerHTML = origem === "gmail" ? `Planilha mais recente do portal: <b>${esc(nome)}</b>. Para usar outra, escolha o arquivo.` : `Arquivo: <b>${esc(nome)}</b>`;
       $("sp-avisos").innerHTML = (D.duplicadas ? `<p class="sp-aviso">${D.duplicadas} linha(s) repetida(s) na planilha foram descartadas (mesmo ID Sopro e mesma empresa de outra linha).</p>` : "")
         + (D.desconhecidos.length ? `<p class="sp-aviso">Status não reconhecido(s): ${esc(D.desconhecidos.join(", "))}. Foram contados como <b>em aberto</b>; avise para incluí-los na lista de status.</p>` : "");
       iniciarFiltros(); $("sp-corpo").hidden = false; pronto = true; await mostrar();
@@ -176,22 +176,31 @@
   raiz.addEventListener("click", e => { const b = e.target.closest("[data-csv]"); if (b) { const t = TAB[b.dataset.csv]; csv(t.nome, t.cols, t.linhas); } });
 
   // ---------- gráficos (Plotly)
-  const tema = () => { const s = getComputedStyle(document.documentElement); return {texto: s.getPropertyValue("--text-primary").trim() || s.getPropertyValue("--tinta").trim() || "#1a1a1a", grade: document.documentElement.dataset.theme === "dark" ? "#3a3a38" : "#e5e5e0"}; };
-  const layout = (extra = {}) => { const t = tema(); return {paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {color: t.texto, size: 13}, dragmode: false, hoverlabel: {font: {size: 14}},
-    legend: {orientation: "h", yref: "container", yanchor: "bottom", y: 0, xanchor: "left", x: 0}, margin: {l: 8, r: 8, t: 60, b: 8},
-    xaxis: {automargin: true, gridcolor: t.grade}, yaxis: {automargin: true, gridcolor: t.grade}, ...extra}; };
+  const tema = () => { const s = getComputedStyle(document.documentElement), esc_ = document.documentElement.dataset.theme === "dark"; return {texto: s.getPropertyValue("--text-primary").trim() || s.getPropertyValue("--tinta").trim() || "#1a1a1a", suave: esc_ ? "#a9a7a1" : "#5f6368", grade: esc_ ? "#34332f" : "#e8e9ec", papel: esc_ ? "#242423" : "#ffffff"}; };
+  const PALETA = ["#2F6FDE", "#E8890C", "#17A398", "#D64545", "#7A869A", "#B58A00"];
+  const layout = (extra = {}) => { const t = tema(), eixo = {automargin: true, gridcolor: t.grade, zeroline: false, showline: false, ticks: "", tickfont: {size: 12, color: t.suave}, title: {font: {size: 12, color: t.suave}, standoff: 8}};
+    const {xaxis, yaxis, ...resto} = extra, mescla = (o, e) => ({...o, ...e, title: typeof e?.title === "string" ? {text: e.title, font: o.title.font, standoff: 8} : (e?.title ?? o.title)});
+    return {colorway: PALETA, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {color: t.texto, size: 13}, dragmode: false, bargap: 0.28, hoverlabel: {bgcolor: t.papel, bordercolor: t.grade, font: {size: 13, color: t.texto}},
+    legend: {orientation: "h", yref: "paper", yanchor: "bottom", y: 1.02, xanchor: "left", x: 0, font: {size: 12}, tracegroupgap: 4}, margin: {l: 4, r: 12, t: 34, b: 4},
+    xaxis: mescla(eixo, xaxis), yaxis: mescla(eixo, yaxis), ...resto}; };
   const graficos = [];
-  const graf = (data, lay) => { const id = "g" + graficos.length; graficos.push([id, data, lay]); return `<div class="sp-graf" id="${id}"></div>`; };
-  async function desenhar() { await lib("vendor/plotly.min.js"); for (const [id, d, l] of graficos.splice(0)) { const el = $(id); if (el) Plotly.newPlot(el, d, l, {responsive: true, displaylogo: false, modeBarButtonsToRemove: ["lasso2d", "select2d"]}); } }
+  // título e subtítulo viram HTML (cartão), o Plotly só desenha o gráfico
+  const graf = (data, lay) => { const id = "g" + graficos.length, tt = String(lay.title?.text || ""), [tit, sub] = tt.split(/<br>\s*<sup>/), subt = sub ? sub.replace("</sup>", "") : "";
+    if (lay.title) delete lay.title; graficos.push([id, data, lay]);
+    return `<figure class="sp-card">${tit ? `<figcaption><h4>${tit}</h4>${subt ? `<span>${subt}</span>` : ""}</figcaption>` : ""}<div class="sp-graf" id="${id}" role="img" aria-label="${esc(tit || "Gráfico")}"></div></figure>`; };
+  const BOTOES = ["lasso2d", "select2d", "autoScale2d", "zoom2d", "pan2d", "zoomIn2d", "zoomOut2d", "resetScale2d", "hoverClosestCartesian", "hoverCompareCartesian"];
+  async function desenhar() { await lib("vendor/plotly.min.js"); for (const [id, d, l] of graficos.splice(0)) { const el = $(id); if (!el) continue;
+      d.forEach(t => { if (t.type === "bar") { t.marker = {line: {width: 0}, ...t.marker}; if (t.text && !t.textposition) { t.textposition = "outside"; t.cliponaxis = false; t.textfont = {size: 12}; } } else if (t.type === "scatter" && t.mode?.includes("lines")) { t.line = {width: 3, ...t.line}; if (t.mode.includes("markers")) t.marker = {size: 7, ...t.marker}; } else if (t.type === "sunburst" || t.type === "treemap") t.marker = {...t.marker, line: {width: 2, color: tema().papel}}; });
+      Plotly.newPlot(el, d, l, {responsive: true, displaylogo: false, modeBarButtonsToRemove: BOTOES, toImageButtonOptions: {filename: "im-sopro", scale: 2}}); } }
   const grupo = (rows, f) => { const m = new Map(); rows.forEach(o => { const k = f(o); (m.get(k) || m.set(k, []).get(k)).push(o); }); return m; };
   const curto = n => String(n).length <= 20 ? n : String(n).slice(0, 19) + "…";
   const cartoes = itens => `<div class="sp-metricas">${itens.map(([t, v, s, aj]) => `<div class="sp-metrica" ${aj ? `title="${esc(aj)}"` : ""}><small>${esc(t)}</small><b>${esc(v)}</b>${s ? `<span>${esc(s)}</span>` : ""}</div>`).join("")}</div>`;
-  const RdYlGn = [[0, "#a50026"], [0.25, "#f46d43"], [0.5, "#ffffbf"], [0.75, "#66bd63"], [1, "#006837"]];
+  const RdYlGn = [[0, "#D64545"], [0.5, "#F2C14E"], [1, "#1F9D6B"]], ESCALAS = {Reds: [[0, "#F6C9C2"], [1, "#B3261E"]], Greens: [[0, "#BFE5D2"], [1, "#16694A"]]};
   const fmt1 = v => v == null ? "—" : v.toFixed(1);
 
   // ---------- as seis abas
-  const SECOES = {geral, hist: histAba, emp: empAba, exec: execAba, ninhos: () => ranking("Ninhos", "Reds", o => /Insetos Ou Ninhos/i.test(String(o["Descrição"])), "🚨 Sites com Maior Incidência de Ninhos", "Sites que mais geram chamado de ninhos", "pn"),
-    zel: () => ranking("Zeladoria", "Greens", o => /Zeladoria/i.test(String(o.Tipo)), "🌿 Sites com Maior Incidência de Problemas de Zeladoria", "Monitore as estações que mais demandaram serviços de zeladoria no histórico recente.", "pz")};
+  const SECOES = {geral, hist: histAba, emp: empAba, exec: execAba, ninhos: () => ranking("Ninhos", "Reds", o => /Insetos Ou Ninhos/i.test(String(o["Descrição"])), "Sites com Maior Incidência de Ninhos", "Sites que mais geram chamado de ninhos", "pn"),
+    zel: () => ranking("Zeladoria", "Greens", o => /Zeladoria/i.test(String(o.Tipo)), "Sites com Maior Incidência de Problemas de Zeladoria", "Monitore as estações que mais demandaram serviços de zeladoria no histórico recente.", "pz")};
   const PER = {pn: 3, pz: 3};
   async function mostrar() {
     if (!pronto) return;
@@ -211,7 +220,7 @@
   function geral() {
     const d = comp.final, n = d.length, cat = c => d.filter(o => o.Categoria === c).length, no = d.filter(o => o.SLA === "NO PRAZO").length, med = d.filter(o => o.SLA !== "SEM SLA").length;
     const md_ = C.mediana(d.map(o => o["Dias p/ Resolver"]));
-    let h = "<h3>📈 Resumo do filtro atual</h3>" + cartoes([["Total de chamados", n], ["% Em aberto", C.pct(cat("Aberto"), n).toFixed(1) + "%", cat("Aberto") + " chamados"], ["% Resolvidos", C.pct(cat("Resolvido"), n).toFixed(1) + "%", cat("Resolvido") + " chamados"],
+    let h = "<h3>Resumo do filtro atual</h3>" + cartoes([["Total de chamados", n], ["% Em aberto", C.pct(cat("Aberto"), n).toFixed(1) + "%", cat("Aberto") + " chamados"], ["% Resolvidos", C.pct(cat("Resolvido"), n).toFixed(1) + "%", cat("Resolvido") + " chamados"],
       ["% Cancelados", C.pct(cat("Cancelado"), n).toFixed(1) + "%", cat("Cancelado") + " chamados"], ["% SLA (no prazo)", C.pct(no, med).toFixed(1) + "%", "", "Chamados com bolinha verde ÷ chamados com bolinha verde ou vermelha."],
       ["Mediana p/ resolver", md_ != null ? Math.round(md_) + " dias" : "—", "", "Dias entre a abertura e a data de fechamento dos chamados concluídos/fechados."]]);
     // status: categoria > status
@@ -224,44 +233,44 @@
     }
     h += "</div>";
     const top = [...grupo(d, o => o["Estação"])].sort((a, b) => b[1].length - a[1].length).slice(0, 30).map(x => x[0]), ordem = top.slice().reverse();
-    h += `<h3>📊 Distribuição de status por estação (top 30 em volume)</h3>` + graf(["Resolvido", "Aberto", "Cancelado"].map(c => {
+    h += `<h3>Distribuição de status por estação (top 30 em volume)</h3>` + graf(["Resolvido", "Aberto", "Cancelado"].map(c => {
       const y = ordem, x = y.map(e => d.filter(o => o["Estação"] === e && o.Categoria === c).length), tot = y.map(e => d.filter(o => o["Estação"] === e).length);
       return {type: "bar", orientation: "h", name: c, x, y, marker: {color: CAT[c]}, text: x.map((v, i) => v ? (v / tot[i] * 100).toFixed(1) + "%" : ""), textposition: "inside"};
     }), layout({barmode: "stack", height: barras(top.length), yaxis: {automargin: true, type: "category"}}));
     const rel = C.resumoPorGrupo(d, "Estação", D.dataRef).sort((a, b) => b.Total - a.Total), cols = Object.keys(rel[0] || {});
-    h += `<h3>🏢 Relatório por estação</h3>${tabela(cols, rel)}${botaoCsv("📥 Baixar relatório (CSV)", "relatorio.csv", cols, rel)}`;
+    h += `<h3>Relatório por estação</h3>${tabela(cols, rel)}${botaoCsv("Baixar relatório (CSV)", "relatorio.csv", cols, rel)}`;
     const colsD = D.colunas.filter(c => c !== "__i");
-    h += `<details><summary>🔎 Ver dados detalhados deste filtro</summary>${tabela(colsD, d)}${botaoCsv("Baixar dados detalhados - " + F.empresa + " (CSV)", "dados_detalhados_" + F.empresa.replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "") + ".csv", colsD, d)}</details>`;
+    h += `<details><summary>Ver dados detalhados deste filtro</summary>${tabela(colsD, d)}${botaoCsv("Baixar dados detalhados - " + F.empresa + " (CSV)", "dados_detalhados_" + F.empresa.replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "") + ".csv", colsD, d)}</details>`;
     return h;
   }
 
   const linhaMes = (hist, ys, titulo, extra = {}) => graf(ys, layout({title: {text: titulo}, hovermode: "x unified", ...extra}));
   function histAba() {
     const d = comp.final, hist = C.historicoMensal(d, D.mesMin != null ? F.ini : null, D.mesMin != null ? F.fim : null);
-    let h = `<h3>📈 Histórico de resolução</h3><p>Chamados abertos por mês (data de abertura) comparados com os resolvidos e cancelados (data de fechamento). O backlog acumulado mostra se a fila está crescendo ou diminuindo.</p>`;
+    let h = `<h3>Histórico de resolução</h3><p>Chamados abertos por mês (data de abertura) comparados com os resolvidos e cancelados (data de fechamento). O backlog acumulado mostra se a fila está crescendo ou diminuindo.</p>`;
     if (!hist.length) return h + `<p class="sp-aviso">Sem dados suficientes para montar o histórico.</p>`;
     const x = hist.map(r => new Date(r["Mês"]).toISOString().slice(0, 10)), y = c => hist.map(r => r[c]);
-    h += graf([{type: "bar", name: "Abertos", x, y: y("Abertos"), marker: {color: "#3498DB"}}, {type: "bar", name: "Resolvidos", x, y: y("Resolvidos"), marker: {color: CAT.Resolvido}}, {type: "bar", name: "Cancelados", x, y: y("Cancelados"), marker: {color: CAT.Cancelado}},
+    h += graf([{type: "bar", name: "Abertos", x, y: y("Abertos"), marker: {color: CAT.Aberto}}, {type: "bar", name: "Resolvidos", x, y: y("Resolvidos"), marker: {color: CAT.Resolvido}}, {type: "bar", name: "Cancelados", x, y: y("Cancelados"), marker: {color: CAT.Cancelado}},
       {type: "scatter", mode: "lines+markers", name: "Backlog acumulado", x, y: y("Backlog Acumulado"), yaxis: "y2", line: {color: "#E74C3C", width: 3}}],
       layout({title: {text: "Abertos x Resolvidos x Cancelados por mês"}, barmode: "group", hovermode: "x unified", xaxis: {tickformat: "%m/%Y", automargin: true}, yaxis: {title: "Chamados no mês", automargin: true}, yaxis2: {title: "Backlog acumulado", overlaying: "y", side: "right"}}));
-    h += `<div class="sp-duas"><div>${graf([{type: "scatter", mode: "lines+markers", name: "Mediana", x, y: y("Mediana Dias Resolução"), line: {color: "#8E44AD", width: 3}}, {type: "scatter", mode: "lines", name: "Média", x, y: y("Média Dias Resolução"), line: {color: "#8E44AD", dash: "dot"}}], layout({title: {text: "Dias para resolver, por mês"}, hovermode: "x unified", xaxis: {tickformat: "%m/%Y", automargin: true}}))}</div>
-      <div>${graf([{type: "scatter", mode: "lines+markers", name: "% resolvidos", x, y: y("% Resolvidos s/ Abertos")}], layout({title: {text: "Resolvidos ÷ abertos no mês (%)"}, xaxis: {tickformat: "%m/%Y", automargin: true}, shapes: [{type: "line", xref: "paper", x0: 0, x1: 1, y0: 100, y1: 100, line: {dash: "dash", color: "gray"}}], annotations: [{xref: "paper", x: 1, y: 100, text: "100% = fila estável", showarrow: false, yanchor: "bottom", xanchor: "right"}]}))}</div></div>`;
+    h += `<div class="sp-duas"><div>${graf([{type: "scatter", mode: "lines+markers", name: "Mediana", x, y: y("Mediana Dias Resolução"), line: {color: "#2F6FDE", width: 3}}, {type: "scatter", mode: "lines", name: "Média", x, y: y("Média Dias Resolução"), line: {color: "#2F6FDE", dash: "dot"}}], layout({title: {text: "Dias para resolver, por mês"}, hovermode: "x unified", xaxis: {tickformat: "%m/%Y", automargin: true}}))}</div>
+      <div>${graf([{type: "scatter", mode: "lines+markers", name: "% resolvidos", x, y: y("% Resolvidos s/ Abertos")}], layout({title: {text: "Resolvidos ÷ abertos no mês (%)"}, xaxis: {tickformat: "%m/%Y", automargin: true}, shapes: [{type: "line", xref: "paper", x0: 0, x1: 1, y0: 100, y1: 100, line: {dash: "dash", color: "#8A94A0"}}], annotations: [{xref: "paper", x: 1, y: 100, text: "100% = fila estável", showarrow: false, yanchor: "bottom", xanchor: "right"}]}))}</div></div>`;
     const res = d.filter(o => o.Categoria === "Resolvido" && o["Dias p/ Resolver"] != null);
     if (res.length && D.temTipo) {
       const dias = res.map(o => o["Dias p/ Resolver"]).sort((a, b) => a - b), n = dias.length;
       const marcos = [30, 60, 90].map(k => `${k}d: ${(dias.filter(v => v <= k).length / n * 100).toFixed(0)}%`).join(" · ");
       h += `<div class="sp-duas"><div>${graf([...grupo(res, o => o.Tipo)].sort().map(([t, l]) => ({type: "box", name: t, y: l.map(o => o["Dias p/ Resolver"]), boxpoints: false})), layout({title: {text: "Dias para resolver, por tipo"}, showlegend: false}))}</div>
-        <div>${graf([{type: "scatter", mode: "lines", x: dias, y: dias.map((_, i) => (i + 1) / n * 100)}], layout({title: {text: "% resolvidos até X dias<br><sup>" + marcos + "</sup>"}, xaxis: {title: "Dias", automargin: true}, yaxis: {title: "% Resolvidos", automargin: true}, shapes: [30, 60, 90].map(k => ({type: "line", yref: "paper", x0: k, x1: k, y0: 0, y1: 1, line: {dash: "dot", color: "gray"}}))}))}</div></div>`;
+        <div>${graf([{type: "scatter", mode: "lines", x: dias, y: dias.map((_, i) => (i + 1) / n * 100)}], layout({title: {text: "% resolvidos até X dias<br><sup>" + marcos + "</sup>"}, xaxis: {title: "Dias", automargin: true}, yaxis: {title: "% Resolvidos", automargin: true}, shapes: [30, 60, 90].map(k => ({type: "line", yref: "paper", x0: k, x1: k, y0: 0, y1: 1, line: {dash: "dot", color: "#8A94A0"}}))}))}</div></div>`;
     }
     const ab = d.filter(o => o.Categoria === "Aberto");
     if (ab.length) {
       const col = D.temTipo ? "Tipo" : "Status", faixa = o => C.faixaAging(o.Data == null ? null : C.dias(D.dataRef, o.Data));
-      h += `<h3>⏳ Idade do backlog em aberto</h3>` + graf([...grupo(ab, o => o[col])].sort().map(([t, l]) => ({type: "bar", name: t, x: C.FAIXAS_AGING, y: C.FAIXAS_AGING.map(f => l.filter(o => faixa(o) === f).length)})), layout({barmode: "stack", title: {text: `${ab.length} em aberto, por idade`}}));
+      h += `<h3>Idade do backlog em aberto</h3>` + graf([...grupo(ab, o => o[col])].sort().map(([t, l]) => ({type: "bar", name: t, x: C.FAIXAS_AGING, y: C.FAIXAS_AGING.map(f => l.filter(o => faixa(o) === f).length)})), layout({barmode: "stack", title: {text: `${ab.length} em aberto, por idade`}}));
     }
     const colsH = Object.keys(hist[0]);
-    h += `<details><summary>📋 Tabela do histórico mensal</summary>${tabela(colsH, hist)}</details>`;
+    h += `<details><summary>Tabela do histórico mensal</summary>${tabela(colsH, hist)}</details>`;
     const inc = C.fechamentoAntesDaAbertura(d);
-    if (inc.length) h += `<details><summary>⚠️ Inconsistências da planilha: ${inc.length} chamado(s) fechado(s) antes da abertura</summary><p class="sp-nota">Ficam fora do tempo de resolução, mas contam como fechados no mês da data de fechamento.</p>${tabela(["ID Sopro", "Estação", "Status", "Empresa", "Data", "Data Fechamento"].filter(c => D.colunas.includes(c)), inc)}</details>`;
+    if (inc.length) h += `<details><summary>Inconsistências da planilha: ${inc.length} chamado(s) fechado(s) antes da abertura</summary><p class="sp-nota">Ficam fora do tempo de resolução, mas contam como fechados no mês da data de fechamento.</p>${tabela(["ID Sopro", "Estação", "Status", "Empresa", "Data", "Data Fechamento"].filter(c => D.colunas.includes(c)), inc)}</details>`;
     return h;
   }
 
@@ -270,7 +279,7 @@
     if (D.temTipo) base = base.filter(o => F.tipos.has(o.Tipo));
     if (F.estacoes.length) base = base.filter(o => F.estacoes.includes(o["Estação"]));
     const vol = +($("sp-vol")?.value || 20);
-    let h = `<h3>🏢 Eficiência das empresas prestadoras</h3><p>O <b>índice de eficiência</b> (0-100) combina: 40% taxa de resolução (resolvidos ÷ chamados não cancelados), 30% SLA no prazo e 30% rapidez (mediana de dias para resolver, comparada entre as empresas exibidas).</p>`;
+    let h = `<h3>Eficiência das empresas prestadoras</h3><p>O <b>índice de eficiência</b> (0-100) combina: 40% taxa de resolução (resolvidos ÷ chamados não cancelados), 30% SLA no prazo e 30% rapidez (mediana de dias para resolver, comparada entre as empresas exibidas).</p>`;
     if (F.empresa !== "TODAS" || F.status !== "TODOS" || F.sla !== "TODOS") h += `<p class="sp-aviso">Os filtros de empresa, status e SLA não se aplicam a esta aba, para que todas as empresas sejam comparadas sobre a mesma base de chamados.</p>`;
     h += `<label class="sp-slider">Volume mínimo de chamados para entrar no ranking: <b id="sp-vol-v">${vol}</b><input type="range" id="sp-vol" min="1" max="200" value="${vol}"></label>`;
     let emp = C.resumoPorGrupo(base, "Empresa", D.dataRef).filter(r => r.Total >= vol);
@@ -278,16 +287,16 @@
     const sc = C.calcularScore(emp); emp.forEach((r, i) => { r["Índice de Eficiência"] = sc[i]; });
     emp.sort((a, b) => b["Índice de Eficiência"] - a["Índice de Eficiência"]);
     const ordem = emp.map(r => r.Empresa), rev = ordem.slice().reverse(), ms = emp[0], pior = emp[emp.length - 1];
-    h += cartoes([["Empresas no ranking", emp.length], ["🥇 Mais eficiente", ms.Empresa, "índice " + fmt1(ms["Índice de Eficiência"])], ["⚠️ Menos eficiente", pior.Empresa, "índice " + fmt1(pior["Índice de Eficiência"])]]);
+    h += cartoes([["Empresas no ranking", emp.length], ["Mais eficiente", ms.Empresa, "índice " + fmt1(ms["Índice de Eficiência"])], ["Menos eficiente", pior.Empresa, "índice " + fmt1(pior["Índice de Eficiência"])]]);
     const eixo = (n, ex = {}) => ({automargin: true, type: "category", tickvals: rev, ticktext: rev.map(curto), ...ex});
     h += graf([{type: "bar", orientation: "h", x: emp.map(r => r["Índice de Eficiência"]), y: ordem, text: emp.map(r => r["Índice de Eficiência"]), marker: {color: emp.map(r => r["Índice de Eficiência"]), colorscale: RdYlGn, cmin: 0, cmax: 100}}], layout({title: {text: "Índice de eficiência por empresa"}, height: barras(emp.length), yaxis: {automargin: true, categoryorder: "total ascending", tickvals: ordem, ticktext: ordem.map(curto)}}));
-    h += `<div class="sp-duas"><div>${graf([["% Resolução", "#2ECC71"], ["% SLA No Prazo", "#3498DB"]].map(([c, cor]) => ({type: "bar", orientation: "h", name: c, x: rev.map(e => emp.find(r => r.Empresa === e)[c]), y: rev, marker: {color: cor}})), layout({title: {text: "Taxa de resolução x SLA no prazo"}, barmode: "group", height: barras(2 * ordem.length), yaxis: eixo()}))}</div>
+    h += `<div class="sp-duas"><div>${graf([["% Resolução", "#1F9D6B"], ["% SLA No Prazo", "#2F6FDE"]].map(([c, cor]) => ({type: "bar", orientation: "h", name: c, x: rev.map(e => emp.find(r => r.Empresa === e)[c]), y: rev, marker: {color: cor}})), layout({title: {text: "Taxa de resolução x SLA no prazo"}, barmode: "group", height: barras(2 * ordem.length), yaxis: eixo()}))}</div>
       <div>${graf([{type: "scatter", mode: "markers", x: emp.map(r => r["Mediana Dias Resolução"]), y: emp.map(r => r["% Resolução"]), text: ordem, hovertemplate: "%{text}<br>mediana %{x} dias<br>resolução %{y}%<extra></extra>", marker: {size: emp.map(r => r.Total), sizemode: "area", sizeref: 2 * Math.max(...emp.map(r => r.Total)) / 60 ** 2, color: emp.map(r => r["% SLA No Prazo"]), colorscale: RdYlGn, showscale: true, colorbar: {title: "% SLA"}}}], layout({title: {text: "Rapidez × resolução (bolha = volume)"}, xaxis: {title: "Mediana Dias Resolução", automargin: true}, yaxis: {title: "% Resolução", automargin: true}}))}</div></div>`;
     const bEmp = base.filter(o => ordem.includes(o.Empresa));
     h += `<div class="sp-duas"><div>${graf(["Resolvido", "Aberto", "Cancelado"].map(c => ({type: "bar", orientation: "h", name: c, x: rev.map(e => bEmp.filter(o => o.Empresa === e && o.Categoria === c).length), y: rev, marker: {color: CAT[c]}})), layout({title: {text: "Situação dos chamados por empresa"}, barmode: "stack", height: barras(ordem.length), yaxis: eixo()}))}</div>
       <div>${graf(rev.map(e => ({type: "box", orientation: "h", name: curto(e), x: bEmp.filter(o => o.Empresa === e && o["Dias p/ Resolver"] != null).map(o => o["Dias p/ Resolver"]), boxpoints: false})), layout({title: {text: "Dias para resolver, por empresa"}, showlegend: false, height: barras(ordem.length)}))}</div></div>`;
     const escolhidas = comp.empEscolhidas ? comp.empEscolhidas.filter(e => ordem.includes(e)) : ordem.slice(0, 5);
-    h += `<h3>📉 Evolução mensal por empresa</h3><div class="sp-checks" id="sp-empchk">${ordem.map(e => `<label><input type="checkbox" value="${esc(e)}"${escolhidas.includes(e) ? " checked" : ""}> ${esc(e)}</label>`).join("")}</div>`;
+    h += `<h3>Evolução mensal por empresa</h3><div class="sp-checks" id="sp-empchk">${ordem.map(e => `<label><input type="checkbox" value="${esc(e)}"${escolhidas.includes(e) ? " checked" : ""}> ${esc(e)}</label>`).join("")}</div>`;
     if (escolhidas.length) {
       const bh = base.filter(o => escolhidas.includes(o.Empresa));
       let rh = bh.filter(o => o.Categoria === "Resolvido" && o["Mês Fechamento"] != null);
@@ -301,7 +310,7 @@
       }
     }
     const colsE = Object.keys(emp[0]);
-    return h + `<h3>📋 Tabela de indicadores por empresa</h3>${tabela(colsE, emp)}${botaoCsv("📥 Baixar indicadores por empresa (CSV)", "eficiencia_empresas.csv", colsE, emp)}`;
+    return h + `<h3>Tabela de indicadores por empresa</h3>${tabela(colsE, emp)}${botaoCsv("Baixar indicadores por empresa (CSV)", "eficiencia_empresas.csv", colsE, emp)}`;
   }
   raiz.addEventListener("change", e => { if (e.target.closest("#sp-empchk")) { comp.empEscolhidas = [...$("sp-empchk").querySelectorAll("input:checked")].map(i => i.value); mostrar(); } });
 
@@ -321,7 +330,7 @@
     if (tipoRes.some(r => r["Mediana Dias Resolução"] != null)) { const l = tipoRes.filter(r => r["Mediana Dias Resolução"] != null).sort((a, b) => b["Mediana Dias Resolução"] - a["Mediana Dias Resolução"])[0]; dest.push(`Tipo mais lento para resolver: **${l.Tipo}** (mediana ${Math.round(l["Mediana Dias Resolução"])} dias).`); }
     dest.push(`**${estRes.filter(r => r.Total >= 5).length}** estações tiveram 5 ou mais chamados no período (reincidência).`);
     const mac = C.mediana(d.map(o => o["Dias p/ Acionar"])); if (mac != null) dest.push(`Tempo mediano entre abertura e acionamento da empresa: **${Math.round(mac)} dia(s)**.`);
-    let h = `<h3>🧾 Resumo executivo</h3><ul>${dest.map(x => `<li>${md(x)}</li>`).join("")}</ul><div class="sp-duas"><div><b>Resumo por tipo de chamado</b>${tipoRes.length ? tabela(["Tipo", "Total", "Resolvidos", "Abertos", "Cancelados", "% Resolução", "% SLA No Prazo", "Mediana Dias Resolução"], tipoRes) : ""}</div>`;
+    let h = `<h3>Resumo executivo</h3><ul>${dest.map(x => `<li>${md(x)}</li>`).join("")}</ul><div class="sp-duas"><div><b>Resumo por tipo de chamado</b>${tipoRes.length ? tabela(["Tipo", "Total", "Resolvidos", "Abertos", "Cancelados", "% Resolução", "% SLA No Prazo", "Mediana Dias Resolução"], tipoRes) : ""}</div>`;
     if (D.colunas.includes("Descrição")) { const ds = C.resumoPorGrupo(d, "Descrição", D.dataRef).sort((a, b) => b.Total - a.Total).slice(0, 15); h += `<div><b>Top 15 problemas mais recorrentes</b>${tabela(["Descrição", "Total", "Abertos", "% Resolução", "Mediana Dias Resolução"], ds)}</div>`; }
     h += "</div>";
     if (D.colunas.includes("Descrição") && D.temTipo) {
@@ -334,7 +343,7 @@
       <div><b>Chamados abertos há mais tempo</b>${tabela(["ID Sopro", "Data", "Estação", "Tipo", "Descrição", "Empresa", "Status", "Idade (dias)"].filter(c => c in (crit[0] || {})), crit.slice(0, 20))}</div></div>`;
     const dts = d.map(o => o.Data).filter(v => v != null);
     TAB.excel = {dest, hist, emp, tipoRes, estRes, abertos: crit, d, kpis: [["Período inicial", C.fmtData(Math.min(...dts))], ["Período final", C.fmtData(Math.max(...dts))], ["Total de chamados", d.length], ["Em aberto", abertos.length], ["Resolvidos", d.filter(o => o.Categoria === "Resolvido").length], ["Cancelados", d.filter(o => o.Categoria === "Cancelado").length], ["% SLA no prazo", C.pct(d.filter(o => o.SLA === "NO PRAZO").length, d.filter(o => o.SLA !== "SEM SLA").length).toFixed(1) + "%"], ["Mediana dias p/ resolver", C.mediana(d.map(o => o["Dias p/ Resolver"])) ?? ""], ["Backlog com +90 dias", abertos.filter(o => o["Idade (dias)"] > 90).length]]};
-    return h + `<button type="button" class="sp-botao" id="sp-excel">📥 Baixar relatório completo (Excel)</button>`;
+    return h + `<button type="button" class="sp-botao" id="sp-excel">Baixar relatório completo (Excel)</button>`;
   }
   raiz.addEventListener("click", async e => {
     if (!e.target.closest("#sp-excel")) return;
@@ -361,11 +370,11 @@
     const rk = [...grupo(sel, o => o["Estação"])].map(([e, l]) => ({"Estação": e, "Casos Registrados": l.length, "Em Aberto": l.filter(o => o.Categoria === "Aberto").length, "Resolvidos": l.filter(o => o.Categoria === "Resolvido").length, "Último Registro": C.fmtData(Math.max(...l.map(o => o.Data)))})).sort((a, b) => b["Casos Registrados"] - a["Casos Registrados"]);
     h += cartoes([["Chamados no período", sel.length], ["Estações afetadas", rk.length], ["Reincidentes (2+ chamados)", rk.filter(r => r["Casos Registrados"] >= 2).length], ["Em aberto", sel.filter(o => o.Categoria === "Aberto").length]]);
     const top = rk.slice(0, 30).reverse();
-    h += `<div class="sp-duas sp-1-2"><div><b>Ranking (desde ${C.fmtData(corte)} até ${C.fmtData(base_)})</b>${tabela(Object.keys(rk[0]), rk)}</div><div>${graf([{type: "bar", orientation: "h", x: top.map(r => r["Casos Registrados"]), y: top.map(r => r["Estação"]), text: top.map(r => r["Casos Registrados"]), marker: {color: top.map(r => r["Casos Registrados"]), colorscale: escala}}], layout({title: {text: `Top 30 estações (${per})`}, height: barras(top.length), yaxis: {automargin: true, type: "category"}}))}</div></div>`;
+    h += `<div class="sp-duas sp-1-2"><div><b>Ranking (desde ${C.fmtData(corte)} até ${C.fmtData(base_)})</b>${tabela(Object.keys(rk[0]), rk)}</div><div>${graf([{type: "bar", orientation: "h", x: top.map(r => r["Casos Registrados"]), y: top.map(r => r["Estação"]), text: top.map(r => r["Casos Registrados"]), marker: {color: top.map(r => r["Casos Registrados"]), colorscale: ESCALAS[escala] || escala}}], layout({title: {text: `Top 30 estações (${per})`}, height: barras(top.length), yaxis: {automargin: true, type: "category"}}))}</div></div>`;
     const tend = [...grupo(sel.filter(o => o.Categoria === "Aberto" && o["Mês Abertura"] != null), o => o["Mês Abertura"])].sort((a, b) => a[0] - b[0]);
     h += graf([{type: "bar", x: tend.map(t => new Date(t[0]).toISOString().slice(0, 10)), y: tend.map(t => t[1].length), text: tend.map(t => t[1].length), marker: {color: CAT.Aberto}}], layout({title: {text: "Chamados abertos por mês"}, xaxis: {tickformat: "%m/%Y", dtick: "M1", automargin: true}}));
     const cols = ["ID Sopro", "Data", "Estação", "Tipo", "Descrição", "Empresa", "Status", "Data Fechamento"].filter(c => D.colunas.includes(c));
-    return h + `<details><summary>🔎 Ver lista completa de chamados neste período</summary>${tabela(cols, sel)}</details>`;
+    return h + `<details><summary>Ver lista completa de chamados neste período</summary>${tabela(cols, sel)}</details>`;
   }
   raiz.addEventListener("change", e => { const r = e.target.closest(".sp-radio"); if (r && e.target.type === "radio") { PER[r.dataset.per] = +e.target.value; mostrar(); } });
 
@@ -383,9 +392,9 @@
   function desenharChat() {
     $("sp-msgs").innerHTML = (chat.length ? chat : [{papel: "assistant", blocos: [{texto: "Olá! " + C.AJUDA}]}]).map(m => `<div class="sp-msg ${m.papel}">${m.blocos.map(b => (b.texto ? `<p>${md(b.texto)}</p>` : "")
       + (b.chamados || []).map(cartaoChamado).join("")
-      + (b.grupo || []).map(g => `<div class="sp-cartao"><button type="button" class="sp-link" data-q="${esc(g["Estação"])}">🔎 ${esc(g["Estação"])}</button><br><small>${g.abertos ? `🔴 <b>${g.abertos} em aberto</b> · mais antigo: ${esc(g.antigo)} · ${esc(g.tipos)}` : "🟢 sem chamado em aberto"}</small></div>`).join("")
-      + (b.estacoes || []).map(e => `<button type="button" class="sp-link" data-q="${esc(e)}">🔎 ${esc(e)}</button>`).join(" ")).join("")}</div>`).join("")
-      + (chat.length ? `<button type="button" class="sp-link" id="sp-limpar">🗑️ Limpar conversa</button>` : "");
+      + (b.grupo || []).map(g => `<div class="sp-cartao"><button type="button" class="sp-link" data-q="${esc(g["Estação"])}">${esc(g["Estação"])}</button><br><small>${g.abertos ? `<b>${g.abertos} em aberto</b> · mais antigo: ${esc(g.antigo)} · ${esc(g.tipos)}` : "sem chamado em aberto"}</small></div>`).join("")
+      + (b.estacoes || []).map(e => `<button type="button" class="sp-link" data-q="${esc(e)}">${esc(e)}</button>`).join(" ")).join("")}</div>`).join("")
+      + (chat.length ? `<button type="button" class="sp-link" id="sp-limpar">Limpar conversa</button>` : "");
     $("sp-msgs").lastElementChild?.scrollIntoView({block: "start"});
   }
   function perguntar(q) { q = q.trim(); if (!q) return; chat.push({papel: "user", blocos: [{texto: q}]}, {papel: "assistant", blocos: C.responderConsulta(q, D.rows, D.dataRef)}); desenharChat(); $("sp-msgs").scrollTop = $("sp-msgs").scrollHeight; $("sp-msgs").children[Math.max(0, $("sp-msgs").children.length - (chat.length ? 3 : 1))]?.scrollIntoView({block: "start"}); }

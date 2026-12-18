@@ -2,7 +2,7 @@
 #sopro-app { --sp-bd: var(--borda, #d9d7cf); }
 .sp-topo { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
 .sp-botao { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; min-height: 44px; border: 1px solid var(--sp-bd); border-radius: 10px; background: var(--papel, #fff); color: var(--tinta); font: inherit; font-weight: 600; cursor: pointer; }
-.sp-botao:hover { background: var(--cabeca, #f0efe9); }
+.sp-botao:hover { background: var(--cabeca, #f0efe9); } .sp-botao:active { transform: translateY(1px); } .sp-botao:focus-visible, .sp-abas button:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
 .sp-link { background: none; border: 0; padding: 4px 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; min-height: 32px; }
 .sp-nota { color: var(--cabo); font-size: 14px; margin: 4px 0; }
 .sp-aviso, .sp-erro, .sp-ok { padding: 10px 14px; border-radius: 10px; margin: 8px 0; background: var(--aviso-bg, #fff4e5); border: 1px solid var(--aviso-borda, #f0c27b); color: var(--tinta); }
@@ -17,14 +17,20 @@
 .sp-checks input { width: auto; }
 .sp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .sp-chips button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--sp-bd); background: var(--cabeca, #f0efe9); color: var(--tinta); cursor: pointer; font: inherit; font-size: 13px; }
-.sp-abas { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--sp-bd); margin: 12px 0; }
-.sp-abas button { padding: 10px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--cabo); font: inherit; font-weight: 600; cursor: pointer; min-height: 44px; }
+.sp-abas { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--sp-bd); margin: 12px 0; position: sticky; top: 56px; z-index: 5; background: var(--ceu); }
+.sp-abas::-webkit-scrollbar { display: none; }
+.sp-abas button { white-space: nowrap; padding: 10px 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--cabo); font: inherit; font-weight: 600; cursor: pointer; min-height: 44px; }
 .sp-abas button[aria-selected=true] { color: var(--tinta); border-bottom-color: var(--claro, #DA291C); }
 .sp-metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
-.sp-metrica { padding: 12px; border: 1px solid var(--sp-bd); border-radius: 12px; background: var(--papel, #fff); display: grid; gap: 2px; }
-.sp-metrica small { color: var(--cabo); } .sp-metrica b { font-size: 24px; overflow-wrap: anywhere; } .sp-metrica span { color: var(--cabo); font-size: 13px; }
+.sp-metrica { padding: 14px 16px; border: 1px solid var(--linha2, #e3e4e8); border-radius: 14px; background: var(--papel, #fff); display: grid; gap: 2px; }
+.sp-metrica small { color: var(--cabo); font-size: 14px; } .sp-metrica b { font-size: 30px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .sp-metrica span { color: var(--cabo); font-size: 13px; }
 .sp-duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .sp-duas.sp-1-2 { grid-template-columns: 1fr 2fr; }
-.sp-graf { min-height: 320px; width: 100%; }
+.sp-card { margin: 0 0 16px; padding: 16px 16px 8px; border: 1px solid var(--linha2, #e3e4e8); border-radius: 14px; background: var(--papel, #fff); min-width: 0; }
+.sp-card figcaption { display: grid; gap: 2px; margin-bottom: 6px; } .sp-card h4 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; } .sp-card figcaption span { color: var(--cabo); font-size: 14px; }
+.sp-graf { min-height: 280px; width: 100%; }
+#sp-conteudo h3 { margin: 32px 0 12px; font-size: 22px; line-height: 1.25; } #sp-conteudo h3:first-child { margin-top: 8px; }
+.sp-duas > div { min-width: 0; }
+.sp-rolagem tbody tr:hover td { background: var(--cabeca, #f7f7f9); } .sp-rolagem td:not(:first-child) { font-variant-numeric: tabular-nums; }
 .sp-rolagem { overflow: auto; max-height: 520px; border: 1px solid var(--sp-bd); border-radius: 10px; margin: 8px 0; }
 .sp-rolagem table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .sp-rolagem th, .sp-rolagem td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--linha2, #e3e4e8); white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
