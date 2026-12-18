@@ -32,7 +32,7 @@
 #sopro-app details { margin: 12px 0; } #sopro-app summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .sp-slider { display: grid; gap: 6px; margin: 12px 0; } .sp-radio { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 10px 0; }
 .sp-acoes { margin: 8px 0; }
-.sp-flutuante { position: fixed; right: 24px; bottom: 24px; z-index: 30; padding: 16px 26px; border: 0; border-radius: 999px; background: var(--claro, #DA291C); color: #fff; font: inherit; font-weight: 700; font-size: 18px; box-shadow: 0 6px 18px rgba(0,0,0,.25); cursor: pointer; min-height: 56px; }
+.sp-flutuante { position: fixed; right: 24px; bottom: 64px; z-index: 30; padding: 16px 26px; border: 0; border-radius: 999px; background: var(--claro, #DA291C); color: #fff; font: inherit; font-weight: 700; font-size: 18px; box-shadow: 0 6px 18px rgba(0,0,0,.25); cursor: pointer; min-height: 56px; }
 .sp-chat { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-rows: auto 1fr auto; background: var(--ceu); }
 .sp-chat[hidden] { display: none; }
 .sp-chat-topo { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--sp-bd); }
@@ -47,5 +47,5 @@
 .sp-chat-form input { flex: 1; font-size: 16px; padding: 10px 12px; border: 1px solid var(--sp-bd); border-radius: 10px; background: var(--campo, #fff); color: var(--tinta); min-height: 44px; }
 .sp-sem-rolar { overflow: hidden; }
 @media (max-width: 900px) { .sp-layout { grid-template-columns: minmax(0, 1fr); } .sp-filtros { position: static; max-height: none; } .sp-duas, .sp-duas.sp-1-2 { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) { .sp-flutuante { right: 14px; bottom: 14px; width: 60px; height: 60px; padding: 0; font-size: 26px; } .sp-flutuante span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+@media (max-width: 640px) { .sp-flutuante { right: 14px; bottom: 54px; width: 60px; height: 60px; padding: 0; font-size: 26px; } .sp-flutuante span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 @media print { .topo, .sp-filtros, .sp-topo, .sp-flutuante, .sp-abas, .sp-acoes, .faixa-ensaio { display: none !important; } .sp-layout { display: block; } .sp-rolagem { max-height: none; } }
