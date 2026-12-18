@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <script>(function(){var t=null;try{t=localStorage.getItem("omr_tema")}catch(e){}if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;var m=document.createElement("meta");m.name="theme-color";m.content=t==="dark"?"#181817":"#f3f3f1";document.head.appendChild(m)})()</script>
-<title>OMR</title>
+<title>IM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
@@ -20,12 +20,12 @@
   <div class="topo-dentro">
     <div class="marca">
       <img src="logo_claro.png" alt="Claro">
-      OMR
+      IM
     </div>
     <div class="topo-dir">
       <nav class="menu-topo" aria-label="Menu">
         <a href="#/home" data-aba="home">Home / Chamados</a>
-        <a href="#/omr" data-aba="omr">OMR</a>
+        <a href="#/infra" data-aba="infra">Infra</a>
         <a href="#/sopro" data-aba="sopro">Sopro</a>
       </nav>
       <button type="button" class="tema" id="tema" aria-label="Tema escuro" aria-pressed="false" title="Alternar tema claro/escuro">
@@ -37,6 +37,9 @@
       </button>
       <div class="hamb-painel" id="menu-hamb" hidden>
         <p class="hamb-eu" id="hamb-eu" hidden></p>
+        <a class="so-mobile" href="#/home" data-aba="home">Home / Chamados</a>
+        <a class="so-mobile" href="#/infra" data-aba="infra">Infra</a>
+        <a class="so-mobile" href="#/sopro" data-aba="sopro">Sopro</a>
         <a href="#/autonomia" data-aba="autonomia">Cálculo de autonomia de bateria</a>
         <a href="#/mos" data-aba="mos" data-papeis="infra admin" hidden>MOS · Pendências dos sites</a>
         <button type="button" class="hamb-item" id="ensaio-alt" data-papeis="admin" hidden>Modo ensaio: desligado</button>
@@ -57,8 +60,8 @@
     <div class="cartao" id="ensaio-chamados" hidden><h3>Chamados de teste</h3><p class="nota">Modo ensaio ligado: os chamados de teste vão aparecer aqui. Ainda não há nenhum.</p></div>
   </section>
 
-  <section id="aba-omr" data-aba="omr" hidden>
-    <h1>OMR</h1>
+  <section id="aba-infra" data-aba="infra" hidden>
+    <h1>Infra</h1>
     <p class="sub">Mapa do RS por regional, com os dados de baterias, geradores, UPS e ar-condicionado de cada site. Clique em um pino para abrir a ficha do site.</p>
     <!--MAPA-->
     <!--RELATORIO-->

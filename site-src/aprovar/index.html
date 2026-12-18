@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <script>(function(){var t=null;try{t=localStorage.getItem("omr_tema")}catch(e){}if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;var m=document.createElement("meta");m.name="theme-color";m.content=t==="dark"?"#181817":"#f3f3f1";document.head.appendChild(m)})()</script>
-<title>OMR · Aprovar acesso</title>
+<title>IM · Aprovar acesso</title>
 <style>
 :root{--vermelho:#DA291C;--texto:#1f1f1e;--fundo:#f6f5f2;--cartao:#fff;--linha:#d9d7cf;--suave:#5f5e5a}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--texto:#f1efe8;--fundo:#181817;--cartao:#222221;--linha:#3a3a38;--suave:#b4b2a9}}
@@ -30,7 +30,7 @@ select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--linha);b
 </head>
 <body>
 <main>
-<div class="marca"><img src="/logo_claro.png" alt="Claro"> OMR</div>
+<div class="marca"><img src="/logo_claro.png" alt="Claro"> IM</div>
 <h1>Aprovar acesso</h1>
 <p id="quem">Carregando…</p>
 <form id="f" hidden>
@@ -46,7 +46,7 @@ const t=new URLSearchParams(location.search).get("t")||"",f=document.getElementB
 (async()=>{
   const r=await fetch("/api/auth/aprovar?t="+encodeURIComponent(t),{cache:"no-store"}),j=await r.json();
   if(!r.ok){document.getElementById("quem").hidden=true;document.getElementById("falha").textContent=j.erro||"Link inválido.";return}
-  document.getElementById("quem").textContent=j.nome+" ("+j.email+") pediu acesso ao OMR.";f.hidden=false;
+  document.getElementById("quem").textContent=j.nome+" ("+j.email+") pediu acesso ao IM.";f.hidden=false;
 })();
 f.addEventListener("submit",async e=>{
   e.preventDefault();erro.textContent="";const b=f.querySelector("button");b.disabled=true;

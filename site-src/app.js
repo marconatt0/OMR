@@ -1,4 +1,4 @@
-// Abas: #/home e #/omr (sem recarregar a página)
+// Abas: #/home e #/infra (sem recarregar a página)
 (() => {
   // menu hambúrguer: abre/fecha no botão, fecha com Esc, clique fora ou ao escolher uma opção
   const botaoMenu = document.getElementById("hamb"), painel = document.getElementById("menu-hamb");
@@ -11,18 +11,19 @@
   document.addEventListener("click", e => { if (!painel.hidden && !e.target.closest(".topo-dir")) fecharMenu(); });
   painel.addEventListener("click", e => { if (e.target.closest("a")) fecharMenu(); });
 
-  // papéis: técnico vê home, OMR e autonomia (sem editar); infra e admin veem tudo e editam. Enquanto o papel não chega, vale o de técnico.
-  const ABAS = {tecnico: ["home", "omr", "sopro", "autonomia"], infra: ["home", "omr", "sopro", "autonomia", "mos"], admin: ["home", "omr", "sopro", "autonomia", "mos"]};
+  // papéis: técnico vê home, Infra e autonomia (sem editar); infra e admin veem tudo e editam. Enquanto o papel não chega, vale o de técnico.
+  const ABAS = {tecnico: ["home", "infra", "sopro", "autonomia"], infra: ["home", "infra", "sopro", "autonomia", "mos"], admin: ["home", "infra", "sopro", "autonomia", "mos"]};
   const podeVer = aba => (ABAS[window.omrPapel] || ABAS.tecnico).includes(aba);
   const abas = [...document.querySelectorAll("main > section[data-aba]")];
   const links = [...document.querySelectorAll(".topo a[data-aba]")];
   function abrir() {
-    const nome = (location.hash.match(/^#\/(\w+)/) || [])[1];
+    let nome = (location.hash.match(/^#\/(\w+)/) || [])[1];
+    if (nome === "omr") nome = "infra";                       // endereço antigo
     const atual = abas.some(a => a.dataset.aba === nome) && podeVer(nome) ? nome : "home";
     abas.forEach(a => { a.hidden = a.dataset.aba !== atual; });
     links.forEach(l => l.toggleAttribute("aria-current", l.dataset.aba === atual) || l.removeAttribute("aria-current"));
     links.forEach(l => { if (l.dataset.aba === atual) l.setAttribute("aria-current", "page"); });
-    document.title = {omr: "OMR · Mapa", sopro: "OMR · SoproTest", autonomia: "OMR · Autonomia de bateria", mos: "OMR · MOS"}[atual] || "OMR · Home / Chamados";
+    document.title = {infra: "IM · Infra", sopro: "IM · Sopro", autonomia: "IM · Autonomia de bateria", mos: "IM · MOS"}[atual] || "IM · Home / Chamados";
     fecharMenu();
     if (atual === "mos" && window.omrMosAbrir) window.omrMosAbrir();
     if (atual === "sopro" && window.omrSoproAbrir) window.omrSoproAbrir();

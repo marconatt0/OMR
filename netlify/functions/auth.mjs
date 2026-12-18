@@ -1,4 +1,4 @@
-// Login do OMR: e-mail autorizado + senha + código de 6 dígitos do app autenticador (Microsoft Authenticator), com papel (admin, infra, técnico).
+// Login do IM: e-mail autorizado + senha + código de 6 dígitos do app autenticador (Microsoft Authenticator), com papel (admin, infra, técnico).
 // Rotas (todas em /api/auth/): convite, redefinir, papel (só o administrador), solicitar, aprovar, ativar (1º acesso), entrar, esqueci, senha, eu, sair.
 // Variáveis no Netlify: OMR_EMAILS, OMR_SESSAO_SEGREDO, OMR_ADMIN_TOKEN, OMR_SESSAO_HORAS (opcional, padrão 8),
 // OMR_ADMIN_EMAIL (recebe os pedidos de acesso), OMR_DOMINIOS (quem pode pedir; padrão @claro.com.br) e SMTP_* (ver shared/email.mjs).
@@ -109,8 +109,8 @@ async function solicitar(corpo, req) {
   await loja.setJSON(dia, { n: hoje.n + 1 });
   const t = await assinar({ t: "aprovar", e: email, n: nome, x: Math.floor(Date.now() / 1000) + 7 * 86400 }, env("OMR_SESSAO_SEGREDO"));
   try {
-    await enviar({ para: env("OMR_ADMIN_EMAIL"), assunto: "OMR: pedido de acesso de " + nome,
-      texto: `${nome} (${email}) pediu acesso ao OMR.\n\nPara aprovar, abra o link e informe o token de administrador (vale 7 dias):\n${new URL("/aprovar?t=" + t, req.url).href}\n\nSe você não reconhece a pessoa, ignore este e-mail.` });
+    await enviar({ para: env("OMR_ADMIN_EMAIL"), assunto: "IM: pedido de acesso de " + nome,
+      texto: `${nome} (${email}) pediu acesso ao IM.\n\nPara aprovar, abra o link e informe o token de administrador (vale 7 dias):\n${new URL("/aprovar?t=" + t, req.url).href}\n\nSe você não reconhece a pessoa, ignore este e-mail.` });
   } catch (e) { console.error("e-mail do pedido falhou:", e.message); return erro("Não foi possível enviar o pedido agora. Avise o administrador.", 502); }
   return resposta;
 }
@@ -125,8 +125,8 @@ async function aprovar(req, corpo) {
   if ((await usuario(c.e))?.ativo) return erro("Essa pessoa já tem o celular cadastrado.", 409);
   await (await armazem("aprovados")).setJSON(sha(c.e), { em: Date.now(), papel: corpo.papel });
   try {
-    await enviar({ para: c.e, assunto: "OMR: acesso aprovado",
-      texto: `Olá, ${c.n}.\n\nSeu acesso ao OMR foi aprovado. Para cadastrar o celular, abra o link abaixo (vale 48 horas e só funciona uma vez) e escaneie o QR code com o Microsoft Authenticator (+ > Outra conta) e crie a sua senha:\n\n${await linkConvite(c.e, req, corpo.papel)}\n` });
+    await enviar({ para: c.e, assunto: "IM: acesso aprovado",
+      texto: `Olá, ${c.n}.\n\nSeu acesso ao IM foi aprovado. Para cadastrar o celular, abra o link abaixo (vale 48 horas e só funciona uma vez) e escaneie o QR code com o Microsoft Authenticator (+ > Outra conta) e crie a sua senha:\n\n${await linkConvite(c.e, req, corpo.papel)}\n` });
   } catch (e) { console.error("e-mail de aprovação falhou:", e.message); return erro("Aprovado, mas não consegui enviar o e-mail para a pessoa. Use /admin para gerar o link.", 502); }
   return json({ ok: true, email: c.e, papel: corpo.papel });
 }

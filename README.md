@@ -1,4 +1,4 @@
-# OMR
+# IM · Infrastructure Management
 
 Site interno para acompanhar os sites da rede no RS. Ele reúne um mapa por regional, relatórios de autonomia de bateria, uma calculadora de autonomia e uma área de pendências (MOS).
 
@@ -28,7 +28,7 @@ Algumas regras de segurança: depois de várias tentativas erradas o acesso é b
 
 | Papel | O que vê | Edita |
 |---|---|---|
-| Técnico | Home, OMR, Sopro e cálculo de autonomia | Não |
+| Técnico | Home, Infra, Sopro e cálculo de autonomia | Não |
 | Infra | Tudo, incluindo MOS | Sim |
 | Admin | Tudo, mais a administração de acessos | Sim, e tem o modo ensaio |
 

@@ -122,3 +122,7 @@ input:not([type=checkbox]):focus-visible, select:focus-visible { outline: 3px so
   .hamb, .tema { width: 36px; height: 36px; }
 }
 @media (max-width: 520px) and (pointer: coarse) { .hamb, .tema { width: 40px; height: 40px; } }
+
+/* Celular: as abas principais vão para o menu hambúrguer, e o cabeçalho fica só com logo, tema e menu */
+.so-mobile { display: none !important; }
+@media (max-width: 760px) { .menu-topo { display: none; } .so-mobile { display: block !important; } .topo-dir { margin-left: auto; } .marca { font-size: 18px; } }

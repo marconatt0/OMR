@@ -484,7 +484,7 @@ RELATORIO_JS = """
     let y = 20, o = "";
     const txt = (x, yy, t, tam = 13, extra = "") => `<text x="${x}" y="${yy}" font-size="${tam}" ${fonte} ${extra.includes("fill=") ? "" : 'fill="#222"'} ${extra}>${esc(t)}</text>`;
     const barraSvg = (c, tot, yy) => { let x = L, r = ""; F.forEach(([k, , cor]) => { const w = tot ? BW * c[k] / tot : 0; if (w) { r += `<rect x="${x.toFixed(1)}" y="${yy}" width="${w.toFixed(1)}" height="18" fill="${cor}"/>`; x += w; } }); return r; };
-    o += txt(20, y += 8, "OMR · Autonomia dos sites", 20, 'font-weight="bold"');
+    o += txt(20, y += 8, "IM · Autonomia dos sites", 20, 'font-weight="bold"');
     o += txt(20, y += 20, `${n} sites com bateria informada · ${new Date().toLocaleDateString("pt-BR")}`, 12, 'fill="#666"');
     // legenda
     y += 22; F.forEach(([, r, cor], i) => { o += `<rect x="${20 + i * 105}" y="${y - 10}" width="12" height="12" fill="${cor}"/>` + txt(36 + i * 105, y, r, 11); });

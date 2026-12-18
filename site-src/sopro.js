@@ -48,6 +48,7 @@
       <form class="sp-chat-form" id="sp-form"><input id="sp-pergunta" placeholder="Estação ou ID do chamado…" autocomplete="off" enterkeyhint="send"><button class="sp-botao">Enviar</button></form>
     </div>`;
   const $ = id => document.getElementById(id);
+  $("sp-det").open = innerWidth > 900;                       // no celular o funil de filtros começa fechado
   const ABAS = [["geral", "📊 Visão Geral"], ["hist", "📈 Histórico de Resolução"], ["emp", "🏢 Eficiência por Empresa"], ["exec", "🧾 Resumo Executivo"], ["ninhos", "🐦 Ninhos na EV"], ["zel", "🌿 Zeladorias"]];
   raiz.querySelector(".sp-abas").innerHTML = ABAS.map(([k, t]) => `<button type="button" role="tab" data-k="${k}">${t}</button>`).join("");
 

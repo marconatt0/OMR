@@ -37,4 +37,4 @@ export function conferir(segredo, texto, ultimo = 0, agora = Date.now()) {
 }
 
 export const uri = (email, segredo) =>
-  `otpauth://totp/OMR:${encodeURIComponent(email)}?secret=${segredo}&issuer=OMR&algorithm=SHA1&digits=6&period=30`;
+  `otpauth://totp/IM:${encodeURIComponent(email)}?secret=${segredo}&issuer=IM&algorithm=SHA1&digits=6&period=30`;
