@@ -8,6 +8,7 @@ Site interno para acompanhar os sites da rede no RS. Ele reúne um mapa por regi
 - **Relatórios** de autonomia por regional e por cidade, com gráficos que podem ser baixados em imagem.
 - **Cálculo de autonomia de bateria**, mostrando o tempo estimado para diferentes níveis de carga.
 - **MOS**, com a lista de pendências dos sites, que pode ser atualizada a partir de uma nova planilha.
+- **Sopro**, a gestão dos chamados do Portal: indicadores por estação, empresa e status, histórico de resolução, eficiência das empresas, resumo executivo com relatório em Excel, rankings de ninhos e zeladoria e uma consulta rápida por estação. A planilha mais recente é buscada sozinha no e-mail, e também dá para enviar um arquivo.
 - **Home / Chamados**, área ainda em construção.
 
 ## Acesso com autenticador
@@ -27,7 +28,7 @@ Algumas regras de segurança: depois de várias tentativas erradas o acesso é b
 
 | Papel | O que vê | Edita |
 |---|---|---|
-| Técnico | Home, OMR e cálculo de autonomia | Não |
+| Técnico | Home, OMR, Sopro e cálculo de autonomia | Não |
 | Infra | Tudo, incluindo MOS | Sim |
 | Admin | Tudo, mais a administração de acessos | Sim, e tem o modo ensaio |
 

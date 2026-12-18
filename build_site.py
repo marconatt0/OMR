@@ -40,6 +40,13 @@ def main():
         shutil.copy(mos, DIST / "privado" / "Atualizacao_MOS.xlsx")
     else:
         print("aviso: mapa/dados/Atualizacao_MOS.xlsx não encontrada; a aba MOS abre sem dados (use 'Atualizar planilha').")
+    # aba SoproTest: bibliotecas pesadas vêm do npm (npm install) e só são baixadas pelo navegador quando a aba abre
+    for pacote, arq, destino in [("plotly.js-dist-min", "plotly.min.js", "plotly.min.js"), ("xlsx", "dist/xlsx.full.min.js", "xlsx.full.min.js"), ("fflate", "umd/index.js", "fflate.js")]:
+        origem = AQUI / "node_modules" / pacote / arq
+        if origem.exists():
+            shutil.copy(origem, DIST / "vendor" / destino)
+        else:
+            print(f"aviso: {origem} não encontrado; rode 'npm install' para a aba SoproTest funcionar.")
     (DIST / "index.html").write_text(pagina)
     (DIST / "_headers").write_text("/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n")
     print(f"dist/ pronto: {sum(1 for p in DIST.rglob('*') if p.is_file())} arquivos, index.html com {len(pagina) // 1024} KB")

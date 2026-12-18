@@ -12,7 +12,7 @@
   painel.addEventListener("click", e => { if (e.target.closest("a")) fecharMenu(); });
 
   // papéis: técnico vê home, OMR e autonomia (sem editar); infra e admin veem tudo e editam. Enquanto o papel não chega, vale o de técnico.
-  const ABAS = {tecnico: ["home", "omr", "autonomia"], infra: ["home", "omr", "autonomia", "mos"], admin: ["home", "omr", "autonomia", "mos"]};
+  const ABAS = {tecnico: ["home", "omr", "sopro", "autonomia"], infra: ["home", "omr", "sopro", "autonomia", "mos"], admin: ["home", "omr", "sopro", "autonomia", "mos"]};
   const podeVer = aba => (ABAS[window.omrPapel] || ABAS.tecnico).includes(aba);
   const abas = [...document.querySelectorAll("main > section[data-aba]")];
   const links = [...document.querySelectorAll(".topo a[data-aba]")];
@@ -22,9 +22,10 @@
     abas.forEach(a => { a.hidden = a.dataset.aba !== atual; });
     links.forEach(l => l.toggleAttribute("aria-current", l.dataset.aba === atual) || l.removeAttribute("aria-current"));
     links.forEach(l => { if (l.dataset.aba === atual) l.setAttribute("aria-current", "page"); });
-    document.title = {omr: "OMR · Mapa", autonomia: "OMR · Autonomia de bateria", mos: "OMR · MOS"}[atual] || "OMR · Home / Chamados";
+    document.title = {omr: "OMR · Mapa", sopro: "OMR · SoproTest", autonomia: "OMR · Autonomia de bateria", mos: "OMR · MOS"}[atual] || "OMR · Home / Chamados";
     fecharMenu();
     if (atual === "mos" && window.omrMosAbrir) window.omrMosAbrir();
+    if (atual === "sopro" && window.omrSoproAbrir) window.omrSoproAbrir();
     window.scrollTo(0, 0);
     // o mapa mede o tamanho dos pinos pela tela: refaz a conta quando a aba aparece
     requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
