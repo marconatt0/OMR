@@ -180,7 +180,7 @@
   const PALETA = ["#2F6FDE", "#E8890C", "#17A398", "#D64545", "#7A869A", "#B58A00"];
   const layout = (extra = {}) => { const t = tema(), eixo = {automargin: true, gridcolor: t.grade, zeroline: false, showline: false, ticks: "", tickfont: {size: 12, color: t.suave}, title: {font: {size: 12, color: t.suave}, standoff: 8}};
     const {xaxis, yaxis, ...resto} = extra, mescla = (o, e) => ({...o, ...e, title: typeof e?.title === "string" ? {text: e.title, font: o.title.font, standoff: 8} : (e?.title ?? o.title)});
-    return {colorway: PALETA, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {color: t.texto, size: 13}, dragmode: false, bargap: 0.28, hoverlabel: {bgcolor: t.papel, bordercolor: t.grade, font: {size: 13, color: t.texto}},
+    return {colorway: PALETA, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {family: getComputedStyle(document.body).fontFamily, color: t.texto, size: 13}, dragmode: false, bargap: 0.28, hoverlabel: {bgcolor: t.papel, bordercolor: t.grade, font: {size: 13, color: t.texto}},
     legend: {orientation: "h", yref: "paper", yanchor: "bottom", y: 1.02, xanchor: "left", x: 0, font: {size: 12}, tracegroupgap: 4}, margin: {l: 4, r: 12, t: 34, b: 4},
     xaxis: mescla(eixo, xaxis), yaxis: mescla(eixo, yaxis), ...resto}; };
   const graficos = [];
