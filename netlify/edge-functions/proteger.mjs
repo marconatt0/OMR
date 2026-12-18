@@ -22,5 +22,5 @@ export default async (req, context) => {
 // páginas de login/ativação/administração e o QR não levam dados
 export const config = {
   path: "/*",
-  excludedPath: ["/login", "/login/*", "/ativar", "/ativar/*", "/admin", "/admin/*", "/solicitar", "/solicitar/*", "/aprovar", "/aprovar/*", "/qr.js", "/logo_claro.png", "/favicon.ico", "/api/auth/*"],
+  excludedPath: ["/login", "/login/*", "/ativar", "/ativar/*", "/admin", "/admin/*", "/solicitar", "/solicitar/*", "/esqueci", "/esqueci/*", "/aprovar", "/aprovar/*", "/qr.js", "/logo_claro.png", "/favicon.ico", "/api/auth/*"],
 };

@@ -24,6 +24,7 @@ button:disabled{opacity:.6;cursor:wait}
 .erro{color:#b3261e;font-size:14px;min-height:20px;margin:10px 0 0}.ok{color:#1b7a3a}
 code{display:block;word-break:break-all;background:var(--fundo);border:1px solid var(--linha);border-radius:8px;padding:8px;font-size:13px;margin:6px 0}
 #qr{display:grid;place-items:center;background:#fff;border-radius:8px;padding:10px;margin:8px 0}
+a{color:inherit}.links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
 ol{padding-left:20px;font-size:14px;color:var(--suave)}
 </style>
 </head>
@@ -39,7 +40,7 @@ ol{padding-left:20px;font-size:14px;color:var(--suave)}
 <p class="erro" id="erro" role="alert"></p>
 <button>Entrar</button>
 </form>
-<p style="margin-top:14px">Não tem acesso? <a href="/solicitar">Solicitar acesso</a>.</p>
+<p class="links"><a href="/solicitar">Solicitar acesso</a><a href="/esqueci">Esqueci a senha</a></p>
 <script>
 const f=document.getElementById("f"),erro=document.getElementById("erro");
 try{document.getElementById("email").value=localStorage.getItem("omr_email")||""}catch(e){}

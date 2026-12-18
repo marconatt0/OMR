@@ -1,5 +1,5 @@
 // Login do OMR: e-mail autorizado + senha + código de 6 dígitos do app autenticador (Microsoft Authenticator), com papel (admin, infra, técnico).
-// Rotas (todas em /api/auth/): convite, redefinir, papel (só o administrador), solicitar, aprovar, ativar (1º acesso), entrar, senha, eu, sair.
+// Rotas (todas em /api/auth/): convite, redefinir, papel (só o administrador), solicitar, aprovar, ativar (1º acesso), entrar, esqueci, senha, eu, sair.
 // Variáveis no Netlify: OMR_EMAILS, OMR_SESSAO_SEGREDO, OMR_ADMIN_TOKEN, OMR_SESSAO_HORAS (opcional, padrão 8),
 // OMR_ADMIN_EMAIL (recebe os pedidos de acesso), OMR_DOMINIOS (quem pode pedir; padrão @claro.com.br) e SMTP_* (ver shared/email.mjs).
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -176,6 +176,21 @@ async function entrar(corpo) {
   return json({ ok: true, definirSenha: !u.hash }, 200, { "set-cookie": await cookieSessao(email, papelDe(email, u), !!u.hash) });
 }
 
+// esqueci a senha: o código do autenticador prova que a pessoa tem o celular cadastrado; sem o celular, só o administrador (Redefinir)
+async function esqueci(corpo) {
+  const email = normalizar(corpo.email), padrao = () => erro("E-mail ou código inválido.", 401);
+  if (!(await liberado(email))) return padrao();
+  if (await bloqueado(email)) return erro("Muitas tentativas. Aguarde 15 minutos.", 429);
+  const u = await usuario(email);
+  const usado = u?.ativo ? conferir(u.segredo, corpo.codigo, u.ultimo) : null;
+  if (usado === null) { await errou(email); return padrao(); }
+  const ruim = validarSenha(corpo.nova);
+  if (ruim) return erro(ruim, 400);
+  await gravar(email, { ...u, hash: await fazerHash(corpo.nova), ultimo: usado });
+  await acertou(email);
+  return json({ ok: true });
+}
+
 // trocar a senha (ou definir a primeira, para quem não tinha): precisa estar com a sessão aberta
 async function senha(req, corpo) {
   const sessao = await sessaoDe(req);
@@ -228,6 +243,7 @@ export default async function (req) {
     case "aprovar": return aprovar(req, corpo);
     case "ativar": return ativar(req, corpo);
     case "entrar": return entrar(corpo);
+    case "esqueci": return esqueci(corpo);
     case "senha": return senha(req, corpo);
     case "papel": return papel(corpo);
     case "sair": return json({ ok: true }, 200, { "set-cookie": "omr_sessao=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });

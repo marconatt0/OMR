@@ -14,6 +14,8 @@ Site interno para acompanhar os sites da rede no RS. Ele reúne um mapa por regi
 
 O site só abre para quem foi autorizado. O login combina três coisas: e-mail, senha e um código de 6 dígitos que muda a cada 30 segundos, gerado no celular pelo **Microsoft Authenticator** (também funciona com Google Authenticator e apps parecidos).
 
+Quem esquecer a senha usa a opção "Esqueci a senha", ao lado de "Solicitar acesso" na tela de login: basta informar o código do aplicativo e escolher uma nova senha. Sem o celular, é preciso pedir ao administrador.
+
 Como a pessoa entra pela primeira vez:
 
 1. Ela pede acesso informando nome e e-mail da empresa.

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<script>(function(){var t=null;try{t=localStorage.getItem("omr_tema")}catch(e){}if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;var m=document.createElement("meta");m.name="theme-color";m.content=t==="dark"?"#181817":"#f3f3f1";document.head.appendChild(m)})()</script>
+<title>OMR · Esqueci a senha</title>
+<style>
+:root{--vermelho:#DA291C;--texto:#1f1f1e;--fundo:#f6f5f2;--cartao:#fff;--linha:#d9d7cf;--suave:#5f5e5a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--texto:#f1efe8;--fundo:#181817;--cartao:#222221;--linha:#3a3a38;--suave:#b4b2a9}}
+:root[data-theme="dark"]{--texto:#f1efe8;--fundo:#181817;--cartao:#222221;--linha:#3a3a38;--suave:#b4b2a9;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--fundo);color:var(--texto);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:380px;background:var(--cartao);border:1px solid var(--linha);border-radius:14px;padding:24px}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-bottom:16px}
+.marca img{height:30px;background:var(--vermelho);padding:4px 8px;border-radius:6px}
+h1{font-size:18px;margin:0 0 6px}p{margin:6px 0 12px;color:var(--suave);font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--linha);border-radius:8px;background:var(--fundo);color:var(--texto)}
+input[inputmode=numeric]{letter-spacing:.3em;font-size:20px;text-align:center}
+button{width:100%;margin-top:16px;font:inherit;font-weight:700;padding:11px;border:0;border-radius:8px;background:var(--vermelho);color:#fff;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.erro{color:#b3261e;font-size:14px;min-height:20px;margin:10px 0 0}.ok{color:#1b7a3a}
+code{display:block;word-break:break-all;background:var(--fundo);border:1px solid var(--linha);border-radius:8px;padding:8px;font-size:13px;margin:6px 0}
+#qr{display:grid;place-items:center;background:#fff;border-radius:8px;padding:10px;margin:8px 0}
+ol{padding-left:20px;font-size:14px;color:var(--suave)}
+</style>
+</head>
+<body>
+<main>
+<div class="marca"><img src="/logo_claro.png" alt="Claro"> OMR</div>
+<h1>Esqueci a senha</h1>
+<p>Informe o e-mail, o código de 6 dígitos do Microsoft Authenticator e a nova senha.</p>
+<form id="f">
+<label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="username" required>
+<label for="cod">Código do app</label><input id="cod" name="cod" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required>
+<label for="nova">Nova senha (mínimo 10 caracteres, com letras e números)</label><input id="nova" name="nova" type="password" autocomplete="new-password" minlength="10" required>
+<label for="nova2">Repita a nova senha</label><input id="nova2" name="nova2" type="password" autocomplete="new-password" required>
+<p class="erro" id="erro" role="alert"></p>
+<button>Salvar nova senha</button>
+</form>
+<p id="feito" class="ok" hidden>Senha alterada. Já pode <a href="/login">entrar</a>.</p>
+<p style="margin-top:14px">Sem o celular com o autenticador? Peça ao administrador para refazer o seu cadastro. <a href="/login">Voltar para entrar</a></p>
+<script>
+const f=document.getElementById("f"),erro=document.getElementById("erro");
+try{f.email.value=localStorage.getItem("omr_email")||""}catch(e){}
+f.addEventListener("submit",async e=>{
+  e.preventDefault();erro.textContent="";
+  if(f.nova.value!==f.nova2.value){erro.textContent="As senhas não são iguais.";return}
+  const b=f.querySelector("button");b.disabled=true;
+  try{
+    const r=await fetch("/api/auth/esqueci",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:f.email.value,codigo:f.cod.value,nova:f.nova.value})}),j=await r.json();
+    if(r.ok){f.hidden=true;document.getElementById("feito").hidden=false;return}
+    erro.textContent=j.erro||"Não foi possível alterar.";f.cod.value="";
+  }catch(x){erro.textContent="Sem conexão. Tente de novo."}
+  b.disabled=false;
+});
+</script>
+</main>
+</body>
+</html>
